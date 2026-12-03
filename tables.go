@@ -30,6 +30,7 @@ var (
 	DefaultTablePipelineGroups       = "flow_pipeline_groups"
 	DefaultTablePipelineGroupMembers = "flow_pipeline_group_members"
 	DefaultTablePipelineACL          = "flow_pipeline_acl"
+	DefaultTableLocks                = "flow_locks"
 )
 
 // TableConfig holds the database schema and table names used across go-flow,
@@ -49,6 +50,7 @@ type TableConfig struct {
 	PipelineGroups       string `json:"pipeline_groups,omitempty" yaml:"pipeline_groups,omitempty"`
 	PipelineGroupMembers string `json:"pipeline_group_members,omitempty" yaml:"pipeline_group_members,omitempty"`
 	PipelineACL          string `json:"pipeline_acl,omitempty" yaml:"pipeline_acl,omitempty"`
+	Locks                string `json:"locks,omitempty" yaml:"locks,omitempty"`
 }
 
 // DefaultTableConfig returns a TableConfig populated from the build-time Default* vars.
@@ -67,6 +69,7 @@ func DefaultTableConfig() TableConfig {
 		PipelineGroups:       strings.TrimSpace(DefaultTablePipelineGroups),
 		PipelineGroupMembers: strings.TrimSpace(DefaultTablePipelineGroupMembers),
 		PipelineACL:          strings.TrimSpace(DefaultTablePipelineACL),
+		Locks:                strings.TrimSpace(DefaultTableLocks),
 	}
 }
 
@@ -162,6 +165,12 @@ func validateSQLTableRef(fieldName, raw string) error {
 	return fmt.Errorf("invalid table identifier %q for %s (expected <table> or <schema>.<table>)", raw, fieldName)
 }
 
+// ValidateSQLTableRef validates a SQL table reference (<table> or <schema>.<table>)
+// against strict SQL identifier rules to prevent SQL injection.
+func ValidateSQLTableRef(fieldName, raw string) error {
+	return validateSQLTableRef(fieldName, raw)
+}
+
 // Validate checks that Schema (if non-empty) and all 12 table names are valid SQL identifiers.
 func (c TableConfig) Validate() error {
 	schema := strings.TrimSuffix(strings.TrimSpace(c.Schema), ".")
@@ -184,6 +193,7 @@ func (c TableConfig) Validate() error {
 		{"pipeline_groups", c.PipelineGroups},
 		{"pipeline_group_members", c.PipelineGroupMembers},
 		{"pipeline_acl", c.PipelineACL},
+		{"locks", c.Locks},
 	}
 	for _, chk := range checks {
 		if err := validateSQLTableRef(chk.name, chk.val); err != nil {
@@ -263,6 +273,7 @@ func (c TableConfig) Map(dialect string) map[string]string {
 		"pipeline_groups":        res(c.PipelineGroups),
 		"pipeline_group_members": res(c.PipelineGroupMembers),
 		"pipeline_acl":           res(c.PipelineACL),
+		"locks":                  res(c.Locks),
 	}
 }
 
@@ -286,6 +297,7 @@ func (c TableConfig) RenderDDL(dialect string) (string, error) {
 	tPipeGrps := c.Resolve(d, c.PipelineGroups)
 	tPipeGrpMem := c.Resolve(d, c.PipelineGroupMembers)
 	tACL := c.Resolve(d, c.PipelineACL)
+	tLocks := c.Resolve(d, c.Locks)
 
 	bUserGrps := BaseTableName(tUserGrps)
 	bPipeGrpMem := BaseTableName(tPipeGrpMem)
@@ -447,7 +459,14 @@ CREATE TABLE IF NOT EXISTS %s (
 );
 CREATE INDEX IF NOT EXISTS ix_%s_target ON %s (target_type, target_name);
 CREATE INDEX IF NOT EXISTS ix_%s_principal ON %s (principal_type, principal_name);
-`, tPipe, tOpt, tCfg, tRuns, tEvts, tAudit, tUsers, tGroups, tUserGrps, bUserGrps, tUserGrps, tPipeGrps, tPipeGrpMem, bPipeGrpMem, tPipeGrpMem, tACL, bACL, tACL, bACL, tACL), nil
+
+CREATE TABLE IF NOT EXISTS %s (
+    lock_key    TEXT PRIMARY KEY,
+    owner_id    TEXT NOT NULL,
+    acquired_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    expires_at  DATETIME NOT NULL
+);
+`, tPipe, tOpt, tCfg, tRuns, tEvts, tAudit, tUsers, tGroups, tUserGrps, bUserGrps, tUserGrps, tPipeGrps, tPipeGrpMem, bPipeGrpMem, tPipeGrpMem, tACL, bACL, tACL, bACL, tACL, tLocks), nil
 
 	case "postgres", "postgresql", "pq", "pgx":
 		schemaStmt := ""
@@ -604,7 +623,14 @@ CREATE TABLE IF NOT EXISTS %s (
 );
 CREATE INDEX IF NOT EXISTS ix_%s_target ON %s (target_type, target_name);
 CREATE INDEX IF NOT EXISTS ix_%s_principal ON %s (principal_type, principal_name);
-`, schemaStmt, tPipe, tOpt, tCfg, tRuns, tEvts, tAudit, tUsers, tGroups, tUserGrps, bUserGrps, tUserGrps, tPipeGrps, tPipeGrpMem, bPipeGrpMem, tPipeGrpMem, tACL, bACL, bACL, tACL, bACL, tACL), nil
+
+CREATE TABLE IF NOT EXISTS %s (
+    lock_key    VARCHAR(255) PRIMARY KEY,
+    owner_id    VARCHAR(128) NOT NULL,
+    acquired_at TIMESTAMPTZ  NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    expires_at  TIMESTAMPTZ  NOT NULL
+);
+`, schemaStmt, tPipe, tOpt, tCfg, tRuns, tEvts, tAudit, tUsers, tGroups, tUserGrps, bUserGrps, tUserGrps, tPipeGrps, tPipeGrpMem, bPipeGrpMem, tPipeGrpMem, tACL, bACL, bACL, tACL, bACL, tACL, tLocks), nil
 
 	case "sqlserver", "mssql", "azuresql", "azuread":
 		schemaStmt := ""
@@ -800,6 +826,15 @@ GO
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_%s_principal' AND object_id = OBJECT_ID('%s'))
 CREATE NONCLUSTERED INDEX IX_%s_principal ON %s (principal_type, principal_name);
 GO
+
+IF OBJECT_ID('%s', 'U') IS NULL
+CREATE TABLE %s (
+    lock_key    NVARCHAR(255) NOT NULL PRIMARY KEY,
+    owner_id    NVARCHAR(128) NOT NULL,
+    acquired_at DATETIME2     NOT NULL DEFAULT SYSUTCDATETIME(),
+    expires_at  DATETIME2     NOT NULL
+);
+GO
 `, schemaStmt,
 			tPipe, tPipe,
 			tOpt, tOpt,
@@ -816,7 +851,8 @@ GO
 			bPipeGrpMem, tPipeGrpMem, bPipeGrpMem, tPipeGrpMem,
 			tACL, tACL, bACL, bACL, bACL, bACL, bACL,
 			bACL, tACL, bACL, tACL,
-			bACL, tACL, bACL, tACL), nil
+			bACL, tACL, bACL, tACL,
+			tLocks, tLocks), nil
 
 	case "mysql", "mariadb":
 		return fmt.Sprintf(`-- MySQL / MariaDB DDL generated by ETL Madness Flow
@@ -969,7 +1005,14 @@ CREATE TABLE IF NOT EXISTS %s (
     INDEX ix_%s_target (target_type, target_name),
     INDEX ix_%s_principal (principal_type, principal_name)
 );
-`, tPipe, tOpt, tCfg, tRuns, tEvts, tAudit, tUsers, tGroups, tUserGrps, bUserGrps, tPipeGrps, tPipeGrpMem, bPipeGrpMem, tACL, bACL, bACL, bACL), nil
+
+CREATE TABLE IF NOT EXISTS %s (
+    lock_key    VARCHAR(255) PRIMARY KEY,
+    owner_id    VARCHAR(128) NOT NULL,
+    acquired_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    expires_at  DATETIME NOT NULL
+);
+`, tPipe, tOpt, tCfg, tRuns, tEvts, tAudit, tUsers, tGroups, tUserGrps, bUserGrps, tPipeGrps, tPipeGrpMem, bPipeGrpMem, tACL, bACL, bACL, bACL, tLocks), nil
 
 	case "oracle", "ora", "godror":
 		return fmt.Sprintf(`-- Oracle DDL generated by ETL Madness Flow
@@ -1118,7 +1161,14 @@ CREATE TABLE %s (
     updated_at     TIMESTAMP WITH TIME ZONE DEFAULT SYSTIMESTAMP NOT NULL,
     CONSTRAINT uq_%s_rule UNIQUE (principal_type, principal_name, target_type, target_name, effect)
 );
-`, tPipe, tOpt, tCfg, tRuns, tEvts, tAudit, tUsers, tGroups, tUserGrps, tPipeGrps, tPipeGrpMem, tACL, bACL), nil
+
+CREATE TABLE %s (
+    lock_key    VARCHAR2(255) PRIMARY KEY,
+    owner_id    VARCHAR2(128) NOT NULL,
+    acquired_at TIMESTAMP WITH TIME ZONE DEFAULT SYSTIMESTAMP NOT NULL,
+    expires_at  TIMESTAMP WITH TIME ZONE NOT NULL
+);
+`, tPipe, tOpt, tCfg, tRuns, tEvts, tAudit, tUsers, tGroups, tUserGrps, tPipeGrps, tPipeGrpMem, tACL, bACL, tLocks), nil
 
 	default:
 		return "", fmt.Errorf("unsupported DDL dialect %q (expected sqlserver, postgres, mysql, sqlite, or oracle)", dialect)

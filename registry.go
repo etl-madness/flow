@@ -2,8 +2,12 @@ package flow
 
 import (
 	"context"
+	cryptorand "crypto/rand"
 	"database/sql"
+	"encoding/hex"
+	"errors"
 	"fmt"
+	"hash/fnv"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -16,10 +20,12 @@ import (
 	badger "github.com/dgraph-io/badger/v4"
 	_ "github.com/go-sql-driver/mysql"  // MySQL driver
 	_ "github.com/lib/pq"               // PostgreSQL driver
-	_ "github.com/microsoft/go-mssqldb" // MSSQL driver
-	_ "github.com/sijms/go-ora/v2"      // Pure Go Oracle driver
+	_ "github.com/microsoft/go-mssqldb"          // MSSQL driver
+	_ "github.com/sijms/go-ora/v2"               // Pure Go Oracle driver
+	_ "github.com/trinodb/trino-go-client/trino" // Trino / Presto SQL-on-Hadoop driver
 	goBolt "go.etcd.io/bbolt"
 	clientv3 "go.etcd.io/etcd/client/v3"
+	"go.etcd.io/etcd/client/v3/concurrency"
 	_ "modernc.org/sqlite" // Pure Go SQLite driver
 )
 
@@ -37,6 +43,7 @@ type Registry struct {
 	badgerRegistry map[string]*badger.DB       // Track active BadgerDB instances
 	etcdRegistry   map[string]*clientv3.Client // Track active etcd client connections
 	redisRegistry  map[string]*redis.Client    // Track active Redis/Valkey clients
+	hdfsRegistry   map[string]HDFSStore        // Track active HDFS / WebHDFS stores
 	dbMu           sync.RWMutex
 	varRegistry    map[string]interface{}
 	varMu          sync.RWMutex
@@ -52,6 +59,7 @@ func NewRegistry() *Registry {
 		badgerRegistry: make(map[string]*badger.DB),
 		etcdRegistry:   make(map[string]*clientv3.Client),
 		redisRegistry:  make(map[string]*redis.Client),
+		hdfsRegistry:   make(map[string]HDFSStore),
 		varRegistry:    make(map[string]interface{}),
 		dirtyVars:      make(map[string]struct{}),
 	}
@@ -300,6 +308,11 @@ func resolveDatabasePoolSettings(cfg DatabaseConfig) (maxOpenConns, maxIdleConns
 		maxIdleConns = 8
 		connMaxLifetime = 30 * time.Minute
 		connMaxIdleTime = 10 * time.Minute
+	case "hadoop", "warehouse":
+		maxOpenConns = 10
+		maxIdleConns = 5
+		connMaxLifetime = 45 * time.Minute
+		connMaxIdleTime = 15 * time.Minute
 	case "batch":
 		maxOpenConns = 20
 		maxIdleConns = 10
@@ -357,6 +370,7 @@ func (r *Registry) InitDatabasesWithContext(ctx context.Context, configs []Datab
 	var openedBadger []string
 	var openedEtcd []string
 	var openedRedis []string
+	var openedHDFS []string
 	var openedSQL []string
 
 	cleanupOpened := func() {
@@ -382,6 +396,12 @@ func (r *Registry) InitDatabasesWithContext(ctx context.Context, configs []Datab
 			if cli, ok := r.redisRegistry[name]; ok {
 				_ = cli.Close()
 				delete(r.redisRegistry, name)
+			}
+		}
+		for _, name := range openedHDFS {
+			if st, ok := r.hdfsRegistry[name]; ok {
+				_ = st.Close()
+				delete(r.hdfsRegistry, name)
 			}
 		}
 		for _, name := range openedSQL {
@@ -503,6 +523,26 @@ func (r *Registry) InitDatabasesWithContext(ctx context.Context, configs []Datab
 			openedRedis = append(openedRedis, cfg.Name)
 			continue
 		}
+		if driverName == "hdfs" {
+			store, err := OpenNativeHDFS(connStr)
+			if err != nil {
+				cleanupOpened()
+				return fmt.Errorf("failed to open hdfs store '%s': %w", cfg.Name, err)
+			}
+			r.hdfsRegistry[cfg.Name] = store
+			openedHDFS = append(openedHDFS, cfg.Name)
+			continue
+		}
+		if driverName == "webhdfs" || driverName == "swebhdfs" || driverName == "httpfs" {
+			store, err := OpenWebHDFS(connStr)
+			if err != nil {
+				cleanupOpened()
+				return fmt.Errorf("failed to open webhdfs store '%s': %w", cfg.Name, err)
+			}
+			r.hdfsRegistry[cfg.Name] = store
+			openedHDFS = append(openedHDFS, cfg.Name)
+			continue
+		}
 		if driverName == "" {
 			driverName = "sqlserver"
 		}
@@ -552,6 +592,10 @@ func (r *Registry) CloseDatabases() {
 	for name, cli := range r.redisRegistry {
 		_ = cli.Close()
 		delete(r.redisRegistry, name)
+	}
+	for name, st := range r.hdfsRegistry {
+		_ = st.Close()
+		delete(r.hdfsRegistry, name)
 	}
 
 	for name, handle := range r.dbRegistry {
@@ -667,6 +711,10 @@ func (r *Registry) Snapshot() *Registry {
 	for k, v := range r.redisRegistry {
 		redisCopy[k] = v
 	}
+	hdfsCopy := make(map[string]HDFSStore, len(r.hdfsRegistry))
+	for k, v := range r.hdfsRegistry {
+		hdfsCopy[k] = v
+	}
 
 	return &Registry{
 		dbRegistry:     dbCopy,
@@ -674,9 +722,31 @@ func (r *Registry) Snapshot() *Registry {
 		badgerRegistry: badgerCopy,
 		etcdRegistry:   etcdCopy,
 		redisRegistry:  redisCopy,
+		hdfsRegistry:   hdfsCopy,
 		varRegistry:    varsCopy,
 		dirtyVars:      make(map[string]struct{}),
 	}
+}
+
+// RegisterHDFS registers an HDFSStore (native HDFS or WebHDFS) under the given name.
+func (r *Registry) RegisterHDFS(name string, store HDFSStore) {
+	r.dbMu.Lock()
+	defer r.dbMu.Unlock()
+	if r.hdfsRegistry == nil {
+		r.hdfsRegistry = make(map[string]HDFSStore)
+	}
+	r.hdfsRegistry[name] = store
+}
+
+// GetHDFS returns the registered HDFSStore for name.
+func (r *Registry) GetHDFS(name string) (HDFSStore, error) {
+	r.dbMu.RLock()
+	defer r.dbMu.RUnlock()
+	st, ok := r.hdfsRegistry[name]
+	if !ok {
+		return nil, fmt.Errorf("hdfs store '%s' not registered", name)
+	}
+	return st, nil
 }
 
 func (r *Registry) GetEtcdDB(name string) (*clientv3.Client, error) {
@@ -697,4 +767,237 @@ func (r *Registry) GetRedisDB(name string) (*redis.Client, error) {
 		return nil, fmt.Errorf("redis database connection '%s' not registered", name)
 	}
 	return cli, nil
+}
+
+// ErrLockBusy is returned by AcquireLock when the requested distributed lock is currently held.
+var ErrLockBusy = errors.New("distributed lock is already held")
+
+var redisUnlockScript = redis.NewScript(`
+if redis.call("GET", KEYS[1]) == ARGV[1] then
+	return redis.call("DEL", KEYS[1])
+else
+	return 0
+end
+`)
+
+func newLockToken() string {
+	b := make([]byte, 16)
+	if _, err := cryptorand.Read(b); err != nil {
+		return fmt.Sprintf("owner-%d", time.Now().UnixNano())
+	}
+	return hex.EncodeToString(b)
+}
+
+func hashLockKey64(key string) int64 {
+	h := fnv.New64a()
+	_, _ = h.Write([]byte(key))
+	return int64(h.Sum64())
+}
+
+// AcquireLock acquires a distributed mutual-exclusion lock on the named registered
+// database (Redis, etcd, Postgres, MSSQL, MySQL/MariaDB, SQLite, or Oracle).
+// Returns a release function that must be called to free the lock, or ErrLockBusy
+// if the lock is currently held by another owner.
+func (r *Registry) AcquireLock(ctx context.Context, dbName, lockKey string, ttl time.Duration) (func() error, error) {
+	lockKey = strings.TrimSpace(lockKey)
+	if lockKey == "" {
+		return nil, fmt.Errorf("lock key cannot be empty")
+	}
+	if ttl <= 0 {
+		ttl = 30 * time.Second
+	}
+
+	// 1. Redis / Valkey: SET key token NX PX ttl + atomic Lua compare-and-delete
+	if redisClient, err := r.GetRedisDB(dbName); err == nil {
+		token := newLockToken()
+		redisKey := "flow_lock:" + lockKey
+		ok, setErr := redisClient.SetNX(ctx, redisKey, token, ttl).Result()
+		if setErr != nil {
+			return nil, fmt.Errorf("redis lock acquire error: %w", setErr)
+		}
+		if !ok {
+			return nil, fmt.Errorf("%w: %s", ErrLockBusy, lockKey)
+		}
+		return func() error {
+			relCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			return redisUnlockScript.Run(relCtx, redisClient, []string{redisKey}, token).Err()
+		}, nil
+	}
+
+	// 2. etcd: concurrency.NewSession + concurrency.NewMutex
+	if etcdClient, err := r.GetEtcdDB(dbName); err == nil {
+		ttlSec := int(ttl.Seconds())
+		if ttlSec < 1 {
+			ttlSec = 1
+		}
+		sess, sErr := concurrency.NewSession(etcdClient, concurrency.WithTTL(ttlSec))
+		if sErr != nil {
+			return nil, fmt.Errorf("etcd lock session error: %w", sErr)
+		}
+		mu := concurrency.NewMutex(sess, "/flow_locks/"+lockKey)
+		if lErr := mu.TryLock(ctx); lErr != nil {
+			_ = sess.Close()
+			if errors.Is(lErr, concurrency.ErrLocked) {
+				return nil, fmt.Errorf("%w: %s", ErrLockBusy, lockKey)
+			}
+			return nil, fmt.Errorf("etcd lock acquire error: %w", lErr)
+		}
+		return func() error {
+			relCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			uErr := mu.Unlock(relCtx)
+			cErr := sess.Close()
+			if uErr != nil {
+				return uErr
+			}
+			return cErr
+		}, nil
+	}
+
+	// 3. SQL databases
+	handle, err := r.GetDBHandle(dbName)
+	if err != nil {
+		return nil, fmt.Errorf("lock database '%s' not registered", dbName)
+	}
+	driver := strings.ToLower(strings.TrimSpace(handle.Driver))
+
+	switch driver {
+	case "postgres", "postgresql", "pgx", "pq":
+		conn, cErr := handle.Conn.Conn(ctx)
+		if cErr != nil {
+			return nil, fmt.Errorf("postgres lock connection error: %w", cErr)
+		}
+		lockID := hashLockKey64(lockKey)
+		var acquired bool
+		if qErr := conn.QueryRowContext(ctx, "SELECT pg_try_advisory_lock($1)", lockID).Scan(&acquired); qErr != nil {
+			_ = conn.Close()
+			return nil, fmt.Errorf("postgres advisory lock error: %w", qErr)
+		}
+		if !acquired {
+			_ = conn.Close()
+			return nil, fmt.Errorf("%w: %s", ErrLockBusy, lockKey)
+		}
+		return func() error {
+			relCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			_, uErr := conn.ExecContext(relCtx, "SELECT pg_advisory_unlock($1)", lockID)
+			cErr := conn.Close()
+			if uErr != nil {
+				return uErr
+			}
+			return cErr
+		}, nil
+
+	case "sqlserver", "mssql", "azuresql", "azuread":
+		conn, cErr := handle.Conn.Conn(ctx)
+		if cErr != nil {
+			return nil, fmt.Errorf("mssql lock connection error: %w", cErr)
+		}
+		var result int
+		qErr := conn.QueryRowContext(ctx,
+			"DECLARE @rc INT; EXEC @rc = sp_getapplock @Resource = @p1, @LockMode = 'Exclusive', @LockOwner = 'Session', @LockTimeout = 0; SELECT @rc;",
+			lockKey,
+		).Scan(&result)
+		if qErr != nil {
+			_ = conn.Close()
+			return nil, fmt.Errorf("mssql applock acquire error: %w", qErr)
+		}
+		if result < 0 {
+			_ = conn.Close()
+			return nil, fmt.Errorf("%w: %s", ErrLockBusy, lockKey)
+		}
+		return func() error {
+			relCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			_, uErr := conn.ExecContext(relCtx,
+				"EXEC sp_releaseapplock @Resource = @p1, @LockOwner = 'Session';",
+				lockKey,
+			)
+			cErr := conn.Close()
+			if uErr != nil {
+				return uErr
+			}
+			return cErr
+		}, nil
+
+	case "mysql", "mariadb":
+		conn, cErr := handle.Conn.Conn(ctx)
+		if cErr != nil {
+			return nil, fmt.Errorf("mysql lock connection error: %w", cErr)
+		}
+		var acquired sql.NullInt64
+		if qErr := conn.QueryRowContext(ctx, "SELECT GET_LOCK(?, 0)", lockKey).Scan(&acquired); qErr != nil {
+			_ = conn.Close()
+			return nil, fmt.Errorf("mysql GET_LOCK error: %w", qErr)
+		}
+		if !acquired.Valid || acquired.Int64 != 1 {
+			_ = conn.Close()
+			return nil, fmt.Errorf("%w: %s", ErrLockBusy, lockKey)
+		}
+		return func() error {
+			relCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			_, uErr := conn.ExecContext(relCtx, "SELECT RELEASE_LOCK(?)", lockKey)
+			cErr := conn.Close()
+			if uErr != nil {
+				return uErr
+			}
+			return cErr
+		}, nil
+
+	default:
+		// SQLite / Oracle transactional lease table (flow_locks)
+		lockTable := DefaultTableConfig().Resolve(driver, DefaultTableLocks)
+		if driver == "sqlite" || driver == "sqlite3" {
+			createSQL := fmt.Sprintf(`CREATE TABLE IF NOT EXISTS %s (
+				lock_key TEXT PRIMARY KEY,
+				owner_id TEXT NOT NULL,
+				acquired_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+				expires_at DATETIME NOT NULL
+			)`, lockTable)
+			if _, err := handle.Conn.ExecContext(ctx, createSQL); err != nil {
+				return nil, fmt.Errorf("failed ensuring lock table '%s': %w", lockTable, err)
+			}
+		}
+
+		token := newLockToken()
+		now := time.Now().UTC()
+		expiresAt := now.Add(ttl)
+
+		tx, txErr := handle.Conn.BeginTx(ctx, nil)
+		if txErr != nil {
+			return nil, fmt.Errorf("lock transaction begin error: %w", txErr)
+		}
+		defer func() { _ = tx.Rollback() }()
+
+		isOracle := driver == "oracle" || driver == "ora" || driver == "godror" || driver == "go-ora"
+		var delSQL, insSQL, relSQL string
+		if isOracle {
+			delSQL = fmt.Sprintf("DELETE FROM %s WHERE lock_key = :1 AND expires_at <= :2", lockTable)
+			insSQL = fmt.Sprintf("INSERT INTO %s (lock_key, owner_id, acquired_at, expires_at) VALUES (:1, :2, :3, :4)", lockTable)
+			relSQL = fmt.Sprintf("DELETE FROM %s WHERE lock_key = :1 AND owner_id = :2", lockTable)
+		} else {
+			delSQL = fmt.Sprintf("DELETE FROM %s WHERE lock_key = ? AND expires_at <= ?", lockTable)
+			insSQL = fmt.Sprintf("INSERT INTO %s (lock_key, owner_id, acquired_at, expires_at) VALUES (?, ?, ?, ?)", lockTable)
+			relSQL = fmt.Sprintf("DELETE FROM %s WHERE lock_key = ? AND owner_id = ?", lockTable)
+		}
+
+		if _, err := tx.ExecContext(ctx, delSQL, lockKey, now); err != nil {
+			return nil, fmt.Errorf("lock lease cleanup error: %w", err)
+		}
+		if _, err := tx.ExecContext(ctx, insSQL, lockKey, token, now, expiresAt); err != nil {
+			return nil, fmt.Errorf("%w: %s", ErrLockBusy, lockKey)
+		}
+		if err := tx.Commit(); err != nil {
+			return nil, fmt.Errorf("lock lease commit error: %w", err)
+		}
+
+		return func() error {
+			relCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			_, err := handle.Conn.ExecContext(relCtx, relSQL, lockKey, token)
+			return err
+		}, nil
+	}
 }

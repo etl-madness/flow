@@ -5,9 +5,11 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	htmltemplate "html/template"
 	"io"
+	"math/rand/v2"
 	"net/http"
 	"os"
 	"os/exec"
@@ -53,21 +55,25 @@ const maxCachedTemplates = 256
 
 // Executor orchestrates recursive pipeline AST node executions.
 type Executor struct {
-	registry      *Registry
-	resultsMu     sync.Mutex
-	sinksMu       sync.RWMutex
-	eventSinks    []EventSink
-	verbose       atomic.Bool
-	goPath        string
-	optionsPath   string
-	workDir       string
-	txMu          sync.RWMutex
-	activeTxs     map[string][]*sql.Tx   // Stack of active transactions per database
-	activeConns   map[string][]*sql.Conn // Stack of pinned session connections per database
-	interpHook    func(*interp.Options)
-	tmplMu        sync.RWMutex
-	textTmplCache map[templateCacheKey]*template.Template
-	htmlTmplCache map[templateCacheKey]*htmltemplate.Template
+	registry        *Registry
+	resultsMu       sync.Mutex
+	sinksMu         sync.RWMutex
+	eventSinks      []EventSink
+	verbose         atomic.Bool
+	goPath          string
+	optionsPath     string
+	workDir         string
+	sandboxMode     bool
+	sandboxExplicit bool
+	txMu            sync.RWMutex
+	activeTxs       map[string][]*sql.Tx   // Stack of active transactions per database
+	activeConns     map[string][]*sql.Conn // Stack of pinned session connections per database
+	runsMu          sync.RWMutex
+	activeRuns      map[string]context.CancelFunc // Active in-flight runs keyed by RunID
+	interpHook      func(*interp.Options)
+	tmplMu          sync.RWMutex
+	textTmplCache   map[templateCacheKey]*template.Template
+	htmlTmplCache   map[templateCacheKey]*htmltemplate.Template
 }
 
 // NewExecutor creates and returns a new Executor configured with the provided Registry.
@@ -81,6 +87,7 @@ func NewExecutor(r *Registry) *Executor {
 		workDir:       wd,
 		activeTxs:     make(map[string][]*sql.Tx),
 		activeConns:   make(map[string][]*sql.Conn),
+		activeRuns:    make(map[string]context.CancelFunc),
 		textTmplCache: make(map[templateCacheKey]*template.Template),
 		htmlTmplCache: make(map[templateCacheKey]*htmltemplate.Template),
 	}
@@ -99,6 +106,131 @@ func (e *Executor) SetWorkDir(dir string) {
 // WorkDir returns the configured per-execution working directory, or empty string if unset.
 func (e *Executor) WorkDir() string {
 	return e.workDir
+}
+
+// SetSandboxMode explicitly enables or disables Yaegi Go script sandboxing.
+// When not explicitly set, sandboxing defaults to enabled whenever workDir is non-empty.
+func (e *Executor) SetSandboxMode(enabled bool) {
+	e.sandboxMode = enabled
+	e.sandboxExplicit = true
+}
+
+func (e *Executor) isSandboxEnabled() bool {
+	if e.sandboxExplicit {
+		return e.sandboxMode
+	}
+	return strings.TrimSpace(e.workDir) != ""
+}
+
+func buildConfinementSymbols(workDir string) interp.Exports {
+	confined := make(interp.Exports, len(stdlib.Symbols))
+	for pkg, syms := range stdlib.Symbols {
+		switch pkg {
+		case "os/exec/exec", "syscall/syscall", "unsafe/unsafe", "plugin/plugin", "runtime/debug/debug":
+			continue
+		}
+		confined[pkg] = syms
+	}
+
+	if origOS, ok := confined["os/os"]; ok {
+		osCopy := make(map[string]reflect.Value, len(origOS))
+		for k, v := range origOS {
+			osCopy[k] = v
+		}
+
+		osCopy["Open"] = reflect.ValueOf(func(name string) (*os.File, error) {
+			resolved, err := ResolveConfinedPath(workDir, name)
+			if err != nil {
+				return nil, err
+			}
+			return os.Open(resolved)
+		})
+		osCopy["OpenFile"] = reflect.ValueOf(func(name string, flag int, perm os.FileMode) (*os.File, error) {
+			resolved, err := ResolveConfinedPath(workDir, name)
+			if err != nil {
+				return nil, err
+			}
+			return os.OpenFile(resolved, flag, perm)
+		})
+		osCopy["ReadFile"] = reflect.ValueOf(func(name string) ([]byte, error) {
+			resolved, err := ResolveConfinedPath(workDir, name)
+			if err != nil {
+				return nil, err
+			}
+			return os.ReadFile(resolved)
+		})
+		osCopy["WriteFile"] = reflect.ValueOf(func(name string, data []byte, perm os.FileMode) error {
+			resolved, err := ResolveConfinedPath(workDir, name)
+			if err != nil {
+				return err
+			}
+			return os.WriteFile(resolved, data, perm)
+		})
+		osCopy["Create"] = reflect.ValueOf(func(name string) (*os.File, error) {
+			resolved, err := ResolveConfinedPath(workDir, name)
+			if err != nil {
+				return nil, err
+			}
+			return os.Create(resolved)
+		})
+		osCopy["Remove"] = reflect.ValueOf(func(name string) error {
+			resolved, err := ResolveConfinedPath(workDir, name)
+			if err != nil {
+				return err
+			}
+			return os.Remove(resolved)
+		})
+		osCopy["RemoveAll"] = reflect.ValueOf(func(path string) error {
+			resolved, err := ResolveConfinedPath(workDir, path)
+			if err != nil {
+				return err
+			}
+			return os.RemoveAll(resolved)
+		})
+		osCopy["Mkdir"] = reflect.ValueOf(func(name string, perm os.FileMode) error {
+			resolved, err := ResolveConfinedPath(workDir, name)
+			if err != nil {
+				return err
+			}
+			return os.Mkdir(resolved, perm)
+		})
+		osCopy["MkdirAll"] = reflect.ValueOf(func(path string, perm os.FileMode) error {
+			resolved, err := ResolveConfinedPath(workDir, path)
+			if err != nil {
+				return err
+			}
+			return os.MkdirAll(resolved, perm)
+		})
+		osCopy["Stat"] = reflect.ValueOf(func(name string) (os.FileInfo, error) {
+			resolved, err := ResolveConfinedPath(workDir, name)
+			if err != nil {
+				return nil, err
+			}
+			return os.Stat(resolved)
+		})
+		osCopy["Lstat"] = reflect.ValueOf(func(name string) (os.FileInfo, error) {
+			resolved, err := ResolveConfinedPath(workDir, name)
+			if err != nil {
+				return nil, err
+			}
+			return os.Lstat(resolved)
+		})
+		osCopy["Rename"] = reflect.ValueOf(func(oldpath, newpath string) error {
+			resolvedOld, err := ResolveConfinedPath(workDir, oldpath)
+			if err != nil {
+				return err
+			}
+			resolvedNew, err := ResolveConfinedPath(workDir, newpath)
+			if err != nil {
+				return err
+			}
+			return os.Rename(resolvedOld, resolvedNew)
+		})
+
+		confined["os/os"] = osCopy
+	}
+
+	return confined
 }
 
 func (e *Executor) resolvePath(rawPath string) (string, error) {
@@ -185,7 +317,11 @@ func (e *Executor) SetOptionsPath(path string) {
 
 func (e *Executor) getGoInterpreter(ctx context.Context, script ScriptItem, opts interp.Options) (*interp.Interpreter, error) {
 	interpInstance := interp.New(opts)
-	if err := interpInstance.Use(stdlib.Symbols); err != nil {
+	symbols := stdlib.Symbols
+	if e.isSandboxEnabled() {
+		symbols = buildConfinementSymbols(e.workDir)
+	}
+	if err := interpInstance.Use(symbols); err != nil {
 		return nil, fmt.Errorf("failed to load stdlib symbols: %w", err)
 	}
 
@@ -538,16 +674,56 @@ func (e *Executor) ExecuteRun(ctx context.Context, nodes []PipelineNode) (RunRes
 	return run, err
 }
 
+// CancelRun cancels a specific in-flight run by RunID. Returns true if the run
+// was active and canceled, or false if no active run matched runID.
+func (e *Executor) CancelRun(runID string) bool {
+	e.runsMu.RLock()
+	cancel, ok := e.activeRuns[runID]
+	e.runsMu.RUnlock()
+	if !ok || cancel == nil {
+		return false
+	}
+	cancel()
+	return true
+}
+
+// ActiveRunIDs returns a snapshot of all currently active RunIDs on this Executor.
+func (e *Executor) ActiveRunIDs() []string {
+	e.runsMu.RLock()
+	defer e.runsMu.RUnlock()
+	ids := make([]string, 0, len(e.activeRuns))
+	for id := range e.activeRuns {
+		ids = append(ids, id)
+	}
+	return ids
+}
+
 func (e *Executor) executeRun(ctx context.Context, nodes []PipelineNode) (RunResult, []ScriptResult, error) {
 	var results []ScriptResult
 	e.sinksMu.RLock()
 	sinks := append([]EventSink(nil), e.eventSinks...)
 	e.sinksMu.RUnlock()
 	collector := newRunCollector(sinks, e.optionsPath)
-	collector.emit(ctx, ExecutionEvent{Type: EventRunStarted, Status: RunStatusSucceeded, OptionsPath: e.optionsPath})
-	ctx = context.WithValue(ctx, executionScopeKey{}, &executionScope{collector: collector})
-	hasErr := e.executeNodes(ctx, nodes, &results)
-	run := collector.finish(ctx, hasErr)
+
+	runCtx, cancel := context.WithCancel(ctx)
+	runID := collector.run.RunID
+	e.runsMu.Lock()
+	if e.activeRuns == nil {
+		e.activeRuns = make(map[string]context.CancelFunc)
+	}
+	e.activeRuns[runID] = cancel
+	e.runsMu.Unlock()
+	defer func() {
+		e.runsMu.Lock()
+		delete(e.activeRuns, runID)
+		e.runsMu.Unlock()
+		cancel()
+	}()
+
+	collector.emit(runCtx, ExecutionEvent{Type: EventRunStarted, Status: RunStatusSucceeded, OptionsPath: e.optionsPath})
+	runCtx = context.WithValue(runCtx, executionScopeKey{}, &executionScope{collector: collector})
+	hasErr := e.executeNodes(runCtx, nodes, &results)
+	run := collector.finish(runCtx, hasErr)
 	if hasErr {
 		return run, results, fmt.Errorf("pipeline execution encountered errors")
 	}
@@ -603,72 +779,211 @@ func (e *Executor) evalCondition(varName string, expectedVal string) bool {
 	}
 }
 
+func isSQLIdentStart(ch byte) bool {
+	return (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || ch == '_' || ch == '@'
+}
+
+func isSQLIdentPart(ch byte) bool {
+	return isSQLIdentStart(ch) || (ch >= '0' && ch <= '9')
+}
+
+// scanFirstSQLStatement lexes a SQL string while skipping comments, string literals,
+// and quoted identifiers, tracking parenthesis nesting depth so keywords inside
+// literals, comments, or subqueries are not misclassified.
+func scanFirstSQLStatement(query string) (firstKeyword string, hasResultSetClause bool) {
+	effective, hasResult, hasMultiSelect := scanSQLStatement(query)
+	return effective, hasResult || hasMultiSelect
+}
+
+func scanSQLStatement(query string) (effectiveKeyword string, hasResultSetClause bool, hasMultiStmtSelect bool) {
+	q := strings.TrimSpace(query)
+	if len(q) >= 12 && strings.EqualFold(q[:9], "<![CDATA[") && strings.HasSuffix(q, "]]>") {
+		q = strings.TrimSpace(q[9 : len(q)-3])
+	}
+
+	n := len(q)
+	i := 0
+	depth := 0
+	stmtIndex := 0
+	stmtStart := true
+	firstKeyword := ""
+	withMainKeyword := ""
+
+	for i < n {
+		ch := q[i]
+
+		// Skip whitespace
+		if ch == ' ' || ch == '\t' || ch == '\r' || ch == '\n' {
+			i++
+			continue
+		}
+
+		// Skip -- single-line comments
+		if ch == '-' && i+1 < n && q[i+1] == '-' {
+			i += 2
+			for i < n && q[i] != '\n' {
+				i++
+			}
+			continue
+		}
+
+		// Skip /* ... */ block comments
+		if ch == '/' && i+1 < n && q[i+1] == '*' {
+			i += 2
+			for i+1 < n && !(q[i] == '*' && q[i+1] == '/') {
+				i++
+			}
+			if i+1 < n {
+				i += 2
+			} else {
+				i = n
+			}
+			continue
+		}
+
+		// Skip single-quoted string literals ('...' with '' escape)
+		if ch == '\'' {
+			i++
+			for i < n {
+				if q[i] == '\'' {
+					if i+1 < n && q[i+1] == '\'' {
+						i += 2
+						continue
+					}
+					i++
+					break
+				}
+				i++
+			}
+			continue
+		}
+
+		// Skip double-quoted identifiers/literals ("..." with "" escape)
+		if ch == '"' {
+			i++
+			for i < n {
+				if q[i] == '"' {
+					if i+1 < n && q[i+1] == '"' {
+						i += 2
+						continue
+					}
+					i++
+					break
+				}
+				i++
+			}
+			continue
+		}
+
+		// Skip bracketed identifiers ([...] with ]] escape)
+		if ch == '[' {
+			i++
+			for i < n {
+				if q[i] == ']' {
+					if i+1 < n && q[i+1] == ']' {
+						i += 2
+						continue
+					}
+					i++
+					break
+				}
+				i++
+			}
+			continue
+		}
+
+		// Skip backticked identifiers (`...` with `` escape)
+		if ch == '`' {
+			i++
+			for i < n {
+				if q[i] == '`' {
+					if i+1 < n && q[i+1] == '`' {
+						i += 2
+						continue
+					}
+					i++
+					break
+				}
+				i++
+			}
+			continue
+		}
+
+		if ch == '(' {
+			depth++
+			i++
+			continue
+		}
+		if ch == ')' {
+			if depth > 0 {
+				depth--
+			}
+			i++
+			continue
+		}
+		if ch == ';' {
+			if depth == 0 {
+				stmtIndex++
+				stmtStart = true
+			}
+			i++
+			continue
+		}
+
+		if isSQLIdentStart(ch) {
+			start := i
+			i++
+			for i < n && isSQLIdentPart(q[i]) {
+				i++
+			}
+			word := strings.ToUpper(q[start:i])
+			if depth == 0 {
+				if stmtIndex == 0 {
+					if stmtStart {
+						firstKeyword = word
+						stmtStart = false
+					} else if firstKeyword == "WITH" && withMainKeyword == "" {
+						switch word {
+						case "SELECT", "INSERT", "UPDATE", "DELETE", "MERGE":
+							withMainKeyword = word
+						}
+					}
+				} else if stmtStart {
+					stmtStart = false
+					switch word {
+					case "SELECT", "SHOW", "DESCRIBE", "DESC", "EXPLAIN", "PRAGMA":
+						hasMultiStmtSelect = true
+					}
+				}
+
+				if word == "RETURNING" || word == "OUTPUT" || word == "@@ROWCOUNT" {
+					hasResultSetClause = true
+				}
+			}
+			continue
+		}
+
+		i++
+	}
+
+	effectiveKeyword = firstKeyword
+	if firstKeyword == "WITH" && withMainKeyword != "" {
+		effectiveKeyword = withMainKeyword
+	}
+	return effectiveKeyword, hasResultSetClause, hasMultiStmtSelect
+}
+
 // isDMLQuery analyzes a query to determine if it is an INSERT/UPDATE/DELETE/MERGE/DDL statement
-// without misclassifying queries with column names like 'deleted_at' or 'is_deleted'.
+// without misclassifying queries with column names, comments, or string literals.
 func isDMLQuery(queryStr string) bool {
-	q := strings.TrimSpace(queryStr)
-	if strings.HasPrefix(q, "<![CDATA[") {
-		q = strings.TrimPrefix(q, "<![CDATA[")
-		q = strings.TrimSuffix(q, "]]>")
-		q = strings.TrimSpace(q)
-	}
-
-	// Strip leading single-line comments (-- ...) and block comments (/* ... */)
-	for {
-		if strings.HasPrefix(q, "--") {
-			idx := strings.Index(q, "\n")
-			if idx == -1 {
-				return false
-			}
-			q = strings.TrimSpace(q[idx+1:])
-			continue
-		}
-		if strings.HasPrefix(q, "/*") {
-			idx := strings.Index(q, "*/")
-			if idx == -1 {
-				return false
-			}
-			q = strings.TrimSpace(q[idx+2:])
-			continue
-		}
-		break
-	}
-
-	upper := strings.ToUpper(q)
-	if upper == "" {
+	effectiveKeyword, hasResultSetClause, hasMultiStmtSelect := scanSQLStatement(queryStr)
+	if effectiveKeyword == "" || hasResultSetClause || hasMultiStmtSelect {
 		return false
 	}
-
-	if strings.Contains(upper, "RETURNING") ||
-		strings.Contains(upper, "OUTPUT") ||
-		strings.Contains(upper, "@@ROWCOUNT") {
-		return false
-	}
-
-	fields := strings.Fields(upper)
-	if len(fields) == 0 {
-		return false
-	}
-	firstToken := fields[0]
-
-	switch firstToken {
-	case "SELECT", "SHOW", "DESCRIBE", "DESC", "EXPLAIN", "PRAGMA":
-		return false
-	case "WITH":
-		if strings.Contains(upper, "SELECT") {
-			return false
-		}
-	}
-
-	if strings.Contains(upper, ";") && strings.Contains(upper, "SELECT") {
-		return false
-	}
-
-	switch firstToken {
+	switch effectiveKeyword {
 	case "INSERT", "UPDATE", "DELETE", "MERGE", "CREATE", "ALTER", "DROP", "TRUNCATE":
 		return true
 	}
-
 	return false
 }
 
@@ -714,16 +1029,7 @@ func (e *Executor) executeSQLQuery(ctx context.Context, dbName string, queryStr 
 	}
 
 	queryStr = e.registry.InterpolateVars(queryStr)
-	trimmedQuery := strings.TrimSpace(queryStr)
-	if strings.HasPrefix(trimmedQuery, "<![CDATA[") {
-		trimmedQuery = strings.TrimPrefix(trimmedQuery, "<![CDATA[")
-		trimmedQuery = strings.TrimSuffix(trimmedQuery, "]]>")
-		trimmedQuery = strings.TrimSpace(trimmedQuery)
-	}
-	trimmedUpper := strings.ToUpper(trimmedQuery)
-	hasReturning := strings.Contains(trimmedUpper, "RETURNING") ||
-		strings.Contains(trimmedUpper, "OUTPUT") ||
-		strings.Contains(trimmedUpper, "@@ROWCOUNT")
+	_, hasReturning, _ := scanSQLStatement(queryStr)
 	isDML := isDMLQuery(queryStr)
 	// --- Execute DML statements with ExecContext ---
 	if isDML {
@@ -805,7 +1111,8 @@ func (e *Executor) executeSQLQuery(ctx context.Context, dbName string, queryStr 
 	}
 
 	var logBuf bytes.Buffer
-	if hasReturning && rowCount == 1 {
+	isRowCountResult := hasReturning || (len(cols) == 1 && strings.EqualFold(cols[0], "@@ROWCOUNT"))
+	if isRowCountResult && rowCount == 1 {
 		displayCount := rowCount
 		if n, err := strconv.Atoi(rawOutput); err == nil {
 			displayCount = n
@@ -880,6 +1187,32 @@ func (e *Executor) executeSQLNode(ctx context.Context, elem SQLElement, results 
 	return false
 }
 
+func makeProgressCallback(ctx context.Context, nodeKind, nodeID string) func(rowsRead, rowsWritten int64, elapsed time.Duration) {
+	scope := scopeFromContext(ctx)
+	if scope == nil || scope.collector == nil {
+		return nil
+	}
+	return func(rowsRead, rowsWritten int64, elapsed time.Duration) {
+		var rowsPerSec float64
+		if sec := elapsed.Seconds(); sec > 0 {
+			rowsPerSec = float64(rowsWritten) / sec
+		}
+		scope.collector.emit(ctx, ExecutionEvent{
+			Type:        EventNodeProgress,
+			ExecutionID: scope.parentExecutionID,
+			NodeID:      nodeID,
+			NodeKind:    nodeKind,
+			NodePath:    scope.path,
+			RowCounts: RowCounts{
+				Read:    rowsRead,
+				Written: rowsWritten,
+			},
+			RowsPerSec: rowsPerSec,
+			ElapsedMs:  elapsed.Milliseconds(),
+		})
+	}
+}
+
 func (e *Executor) executeSQLBulkNode(ctx context.Context, elem SQLBulkElement, results *[]ScriptResult) bool {
 	if elem.Timeout != "" {
 		if d, err := time.ParseDuration(elem.Timeout); err == nil && d > 0 {
@@ -926,6 +1259,10 @@ func (e *Executor) executeSQLBulkNode(ctx context.Context, elem SQLBulkElement, 
 		DstConn:          dstConn,
 		SrcTx:            srcTx,
 		DstTx:            dstTx,
+		StageStore:       e.registry.InterpolateVars(elem.StageStore),
+		StagePrefix:      e.registry.InterpolateVars(elem.StagePrefix),
+		StageFormat:      elem.StageFormat,
+		ProgressCallback: makeProgressCallback(ctx, "sql_bulk", elem.ID),
 	}
 
 	copied, err := StreamETL(ctx, e.registry, elem.DBName, codeToEval, targetDB, targetTable, opts)
@@ -1431,11 +1768,15 @@ Loop:
 		workerReg.SetVar("_THREAD_ID", i)
 
 		workerExec := &Executor{
-			registry:    workerReg,
-			goPath:      e.goPath,
-			interpHook:  e.interpHook,
-			activeTxs:   make(map[string][]*sql.Tx),
-			activeConns: make(map[string][]*sql.Conn),
+			registry:        workerReg,
+			goPath:          e.goPath,
+			optionsPath:     e.optionsPath,
+			workDir:         e.workDir,
+			sandboxMode:     e.sandboxMode,
+			sandboxExplicit: e.sandboxExplicit,
+			interpHook:      e.interpHook,
+			activeTxs:       make(map[string][]*sql.Tx),
+			activeConns:     make(map[string][]*sql.Conn),
 		}
 		workerExec.verbose.Store(e.verbose.Load())
 		e.sinksMu.RLock()
@@ -1501,6 +1842,332 @@ Loop:
 	return hasErr.Load() || ctx.Err() != nil
 }
 
+func retryPolicyForNode(node PipelineNode) RetryPolicy {
+	switch node.Kind {
+	case NodeSQL:
+		if node.SQL != nil {
+			return node.SQL.RetryPolicy
+		}
+	case NodeSQLBulk:
+		if node.SQLBulk != nil {
+			return node.SQLBulk.RetryPolicy
+		}
+	case NodeHTTPClient:
+		if node.HTTPClient != nil {
+			return node.HTTPClient.RetryPolicy
+		}
+	case NodeScript:
+		if node.Script != nil {
+			return node.Script.RetryPolicy
+		}
+	case NodeKV:
+		if node.KV != nil {
+			return node.KV.RetryPolicy
+		}
+	case NodeKVBulk:
+		if node.KVBulk != nil {
+			return node.KVBulk.RetryPolicy
+		}
+	case NodeHDFS:
+		if node.HDFS != nil {
+			return node.HDFS.RetryPolicy
+		}
+	case NodeHadoopJob:
+		if node.HadoopJob != nil {
+			return node.HadoopJob.RetryPolicy
+		}
+	}
+	return RetryPolicy{}
+}
+
+func isRetryableErrorClass(errClass ErrorClass, retryOn string) bool {
+	switch errClass {
+	case ErrorClassCanceled, ErrorClassValidation, ErrorClassConfiguration:
+		return false
+	}
+	allowed := strings.TrimSpace(retryOn)
+	if allowed == "" {
+		allowed = "database,http,filesystem"
+	}
+	for _, token := range strings.Split(allowed, ",") {
+		t := strings.ToLower(strings.TrimSpace(token))
+		if t == "*" || t == "all" || t == string(errClass) {
+			return true
+		}
+	}
+	return false
+}
+
+func computeRetryDelay(policy RetryPolicy, attempt int) time.Duration {
+	baseDelay := 500 * time.Millisecond
+	if s := strings.TrimSpace(policy.RetryDelay); s != "" {
+		if d, err := time.ParseDuration(s); err == nil && d >= 0 {
+			baseDelay = d
+		}
+	}
+	if baseDelay == 0 {
+		return 0
+	}
+
+	var delay time.Duration
+	switch strings.ToLower(strings.TrimSpace(policy.RetryBackoff)) {
+	case "fixed":
+		delay = baseDelay
+	case "linear":
+		delay = baseDelay * time.Duration(attempt)
+	default: // exponential
+		mult := 1 << (attempt - 1)
+		if attempt > 10 {
+			mult = 1 << 10
+		}
+		delay = baseDelay * time.Duration(mult)
+	}
+
+	if s := strings.TrimSpace(policy.RetryMaxDelay); s != "" {
+		if maxD, err := time.ParseDuration(s); err == nil && maxD > 0 && delay > maxD {
+			delay = maxD
+		}
+	}
+
+	// Apply +/-20% jitter
+	jitterFactor := 0.8 + rand.Float64()*0.4
+	jittered := time.Duration(float64(delay) * jitterFactor)
+	if jittered < 0 {
+		jittered = 0
+	}
+	return jittered
+}
+
+func (e *Executor) executeHDFSNode(ctx context.Context, elem HDFSElement, results *[]ScriptResult) bool {
+	if strings.TrimSpace(elem.Timeout) != "" {
+		if d, err := time.ParseDuration(strings.TrimSpace(elem.Timeout)); err == nil && d > 0 {
+			var cancel context.CancelFunc
+			ctx, cancel = context.WithTimeout(ctx, d)
+			defer cancel()
+		}
+	}
+	startTime := time.Now()
+	res := ScriptResult{ScriptID: elem.ID}
+	appendRes := func(r ScriptResult) {
+		r.Duration = time.Since(startTime).String()
+		e.appendResult(results, r)
+	}
+
+	store, err := e.registry.GetHDFS(elem.DBName)
+	if err != nil {
+		res.ReturnCode = err.Error()
+		appendRes(res)
+		return true
+	}
+
+	remotePath := e.registry.InterpolateVars(elem.RemotePath)
+	destPath := e.registry.InterpolateVars(elem.DestPath)
+	localRaw := e.registry.InterpolateVars(elem.LocalPath)
+	op := strings.ToLower(strings.TrimSpace(elem.Op))
+
+	var output string
+	switch op {
+	case "list":
+		entries, listErr := store.List(ctx, remotePath)
+		if listErr != nil {
+			res.ReturnCode = fmt.Sprintf("hdfs list failed: %v", listErr)
+			appendRes(res)
+			return true
+		}
+		b, _ := json.Marshal(entries)
+		output = string(b)
+		res.ResultsString = fmt.Sprintf("Listed %d item(s) at %s", len(entries), remotePath)
+
+	case "stat":
+		info, statErr := store.Stat(ctx, remotePath)
+		if statErr != nil {
+			res.ReturnCode = fmt.Sprintf("hdfs stat failed: %v", statErr)
+			appendRes(res)
+			return true
+		}
+		b, _ := json.Marshal(info)
+		output = string(b)
+		res.ResultsString = fmt.Sprintf("Stat %s (dir=%v, size=%d)", info.Path, info.IsDir, info.Size)
+
+	case "mkdir":
+		if mkErr := store.MkdirAll(ctx, remotePath); mkErr != nil {
+			res.ReturnCode = fmt.Sprintf("hdfs mkdir failed: %v", mkErr)
+			appendRes(res)
+			return true
+		}
+		output = remotePath
+		res.ResultsString = fmt.Sprintf("Created directory %s", remotePath)
+
+	case "delete", "rm":
+		if rmErr := store.Remove(ctx, remotePath, elem.Recursive); rmErr != nil {
+			res.ReturnCode = fmt.Sprintf("hdfs delete failed: %v", rmErr)
+			appendRes(res)
+			return true
+		}
+		output = remotePath
+		res.ResultsString = fmt.Sprintf("Deleted %s", remotePath)
+
+	case "move", "rename", "mv":
+		if mvErr := store.Rename(ctx, remotePath, destPath); mvErr != nil {
+			res.ReturnCode = fmt.Sprintf("hdfs move failed: %v", mvErr)
+			appendRes(res)
+			return true
+		}
+		output = destPath
+		res.ResultsString = fmt.Sprintf("Moved %s to %s", remotePath, destPath)
+
+	case "get", "download":
+		localPath, pathErr := e.resolvePath(localRaw)
+		if pathErr != nil {
+			res.ReturnCode = fmt.Sprintf("hdfs get invalid local_path: %v", pathErr)
+			appendRes(res)
+			return true
+		}
+		if dir := filepath.Dir(localPath); dir != "" && dir != "." {
+			if mkErr := os.MkdirAll(dir, 0750); mkErr != nil {
+				res.ReturnCode = fmt.Sprintf("hdfs get failed creating local dir: %v", mkErr)
+				appendRes(res)
+				return true
+			}
+		}
+		rc, openErr := store.OpenReader(ctx, remotePath)
+		if openErr != nil {
+			res.ReturnCode = fmt.Sprintf("hdfs get open failed: %v", openErr)
+			appendRes(res)
+			return true
+		}
+		f, fErr := os.Create(localPath)
+		if fErr != nil {
+			_ = rc.Close()
+			res.ReturnCode = fmt.Sprintf("hdfs get create local file failed: %v", fErr)
+			appendRes(res)
+			return true
+		}
+		written, cpErr := io.Copy(f, rc)
+		closeRC := rc.Close()
+		closeF := f.Close()
+		if cpErr != nil {
+			res.ReturnCode = fmt.Sprintf("hdfs get copy failed: %v", cpErr)
+			appendRes(res)
+			return true
+		}
+		if closeRC != nil {
+			res.ReturnCode = fmt.Sprintf("hdfs get reader close failed: %v", closeRC)
+			appendRes(res)
+			return true
+		}
+		if closeF != nil {
+			res.ReturnCode = fmt.Sprintf("hdfs get file close failed: %v", closeF)
+			appendRes(res)
+			return true
+		}
+		output = strconv.FormatInt(written, 10)
+		res.ResultsString = fmt.Sprintf("Downloaded %d byte(s) from %s to %s", written, remotePath, localPath)
+
+	case "put", "upload":
+		localPath, pathErr := e.resolvePath(localRaw)
+		if pathErr != nil {
+			res.ReturnCode = fmt.Sprintf("hdfs put invalid local_path: %v", pathErr)
+			appendRes(res)
+			return true
+		}
+		f, fErr := os.Open(localPath)
+		if fErr != nil {
+			res.ReturnCode = fmt.Sprintf("hdfs put open local file failed: %v", fErr)
+			appendRes(res)
+			return true
+		}
+		wc, openErr := store.OpenWriter(ctx, remotePath, elem.Overwrite)
+		if openErr != nil {
+			_ = f.Close()
+			res.ReturnCode = fmt.Sprintf("hdfs put open remote writer failed: %v", openErr)
+			appendRes(res)
+			return true
+		}
+		written, cpErr := io.Copy(wc, f)
+		_ = f.Close()
+		closeW := wc.Close()
+		if cpErr != nil {
+			res.ReturnCode = fmt.Sprintf("hdfs put copy failed: %v", cpErr)
+			appendRes(res)
+			return true
+		}
+		if closeW != nil {
+			res.ReturnCode = fmt.Sprintf("hdfs put close failed: %v", closeW)
+			appendRes(res)
+			return true
+		}
+		output = strconv.FormatInt(written, 10)
+		res.ResultsString = fmt.Sprintf("Uploaded %d byte(s) from %s to %s", written, localPath, remotePath)
+
+	default:
+		res.ReturnCode = fmt.Sprintf("unsupported hdfs op '%s'", op)
+		appendRes(res)
+		return true
+	}
+
+	res.ReturnCode = 0
+	e.storeScriptOutput(elem.OutputVar, output)
+	appendRes(res)
+	return false
+}
+
+func (e *Executor) executeLockNode(ctx context.Context, elem LockElement, results *[]ScriptResult) bool {
+	startTime := time.Now()
+	lockKey := e.registry.InterpolateVars(elem.Key)
+	ttl := 30 * time.Second
+	if strings.TrimSpace(elem.TTL) != "" {
+		if d, err := time.ParseDuration(strings.TrimSpace(elem.TTL)); err == nil && d > 0 {
+			ttl = d
+		}
+	}
+	var timeout time.Duration
+	if strings.TrimSpace(elem.Timeout) != "" {
+		if d, err := time.ParseDuration(strings.TrimSpace(elem.Timeout)); err == nil && d > 0 {
+			timeout = d
+		}
+	}
+
+	deadline := time.Now().Add(timeout)
+	var release func() error
+	var err error
+	for {
+		release, err = e.registry.AcquireLock(ctx, elem.DBName, lockKey, ttl)
+		if err == nil {
+			break
+		}
+		if !errors.Is(err, ErrLockBusy) || timeout <= 0 || time.Now().After(deadline) {
+			res := ScriptResult{
+				ScriptID:   elem.ID,
+				ReturnCode: fmt.Sprintf("failed to acquire lock '%s' on '%s': %v", lockKey, elem.DBName, err),
+				Duration:   time.Since(startTime).String(),
+			}
+			e.appendResult(results, res)
+			return true
+		}
+		wait := 50 * time.Millisecond
+		if remaining := time.Until(deadline); remaining < wait {
+			wait = remaining
+		}
+		timer := time.NewTimer(wait)
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+			res := ScriptResult{
+				ScriptID:   elem.ID,
+				ReturnCode: ctx.Err().Error(),
+				Duration:   time.Since(startTime).String(),
+			}
+			e.appendResult(results, res)
+			return true
+		case <-timer.C:
+		}
+	}
+	defer func() { _ = release() }()
+
+	return e.executeNodes(ctx, elem.Children, results)
+}
+
 func (e *Executor) executeNodes(ctx context.Context, nodes []PipelineNode, results *[]ScriptResult) bool {
 	for index, node := range nodes {
 		select {
@@ -1520,10 +2187,15 @@ func (e *Executor) executeNodes(ctx context.Context, nodes []PipelineNode, resul
 			nodeCtx, executionID = scope.collector.startNode(ctx, scope.parentExecutionID, nodeID, nodeKind, path)
 		}
 
+		policy := retryPolicyForNode(node)
 		var nodeResults []ScriptResult
 		var hasErr bool
 
-		switch node.Kind {
+		for attempt := 1; ; attempt++ {
+			nodeResults = nil
+			hasErr = false
+
+			switch node.Kind {
 		case NodeKV:
 			if node.KV != nil {
 				hasErr = e.executeKVNode(nodeCtx, *node.KV, &nodeResults)
@@ -1773,8 +2445,50 @@ func (e *Executor) executeNodes(ctx context.Context, nodes []PipelineNode, resul
 
 		case NodeWhile:
 			hasErr = e.executeWhileNode(nodeCtx, node, &nodeResults)
+
+		case NodeLock:
+			if node.Lock != nil {
+				hasErr = e.executeLockNode(nodeCtx, *node.Lock, &nodeResults)
+			}
+
+		case NodeHDFS:
+			if node.HDFS != nil {
+				hasErr = e.executeHDFSNode(nodeCtx, *node.HDFS, &nodeResults)
+			}
+
+		case NodeHadoopJob:
+			if node.HadoopJob != nil {
+				hasErr = e.executeHadoopJobNode(nodeCtx, *node.HadoopJob, &nodeResults)
+			}
 		}
 
+			if !hasErr || policy.Retries <= 0 || attempt > policy.Retries || nodeCtx.Err() != nil {
+				break
+			}
+
+			errMsg := scriptResultError(nodeResultFor(node, nodeResults))
+			errClass := classifyErrorMessage(errMsg)
+			if !isRetryableErrorClass(errClass, policy.RetryOn) {
+				break
+			}
+
+			delay := computeRetryDelay(policy, attempt)
+			if delay > 0 {
+				timer := time.NewTimer(delay)
+				select {
+				case <-nodeCtx.Done():
+					timer.Stop()
+					goto finishNodeLoop
+				case <-timer.C:
+				}
+			}
+
+			if scope := scopeFromContext(ctx); scope != nil {
+				scope.collector.recordAttemptRetry(nodeCtx, executionID, attempt+1, errClass, errMsg)
+			}
+		}
+
+	finishNodeLoop:
 		for _, result := range nodeResults {
 			e.appendResult(results, result)
 		}
@@ -2805,16 +3519,17 @@ func (e *Executor) executeKVBulkNode(ctx context.Context, elem KVBulkElement, re
 
 	var totalCopied int64
 	var err error
+	progressFn := makeProgressCallback(ctx, "kv_bulk", elem.ID)
 
 	// 2. Dispatch to target Key-Value engine
 	if redisClient, rErr := e.registry.GetRedisDB(targetDB); rErr == nil {
-		totalCopied, err = e.executeRedisBulk(ctx, redisClient, srcDB, queryStr, targetBucket, batchSize)
+		totalCopied, err = e.executeRedisBulk(ctx, redisClient, srcDB, queryStr, targetBucket, batchSize, progressFn)
 	} else if etcdClient, eErr := e.registry.GetEtcdDB(targetDB); eErr == nil {
-		totalCopied, err = e.executeEtcdBulk(ctx, etcdClient, srcDB, queryStr, targetBucket, batchSize)
+		totalCopied, err = e.executeEtcdBulk(ctx, etcdClient, srcDB, queryStr, targetBucket, batchSize, progressFn)
 	} else if badgerDB, bErr := e.registry.GetBadgerDB(targetDB); bErr == nil {
-		totalCopied, err = e.executeBadgerBulk(ctx, badgerDB, srcDB, queryStr, targetBucket, batchSize)
+		totalCopied, err = e.executeBadgerBulk(ctx, badgerDB, srcDB, queryStr, targetBucket, batchSize, progressFn)
 	} else if boltDB, bErr := e.registry.GetBoltDB(targetDB); bErr == nil {
-		totalCopied, err = e.executeBoltBulk(ctx, boltDB, srcDB, queryStr, targetBucket, batchSize)
+		totalCopied, err = e.executeBoltBulk(ctx, boltDB, srcDB, queryStr, targetBucket, batchSize, progressFn)
 	} else {
 		res.ReturnCode = fmt.Sprintf("target key-value database connection '%s' not registered", targetDB)
 		appendWithDuration(res)
@@ -2939,8 +3654,26 @@ func (s *kvBulkScanner) forEach(ctx context.Context, visit func(string, string) 
 	return nil
 }
 
+func newThrottledProgressReporter(cb func(rowsRead, rowsWritten int64, elapsed time.Duration), interval time.Duration) func(total int64) {
+	if cb == nil {
+		return func(int64) {}
+	}
+	if interval <= 0 {
+		interval = 2 * time.Second
+	}
+	startTime := time.Now()
+	lastReport := startTime
+	return func(total int64) {
+		if time.Since(lastReport) >= interval {
+			now := time.Now()
+			cb(total, total, now.Sub(startTime))
+			lastReport = now
+		}
+	}
+}
+
 // executeBadgerBulk streams SQL query rows directly into BadgerDB using an optimized WriteBatch.
-func (e *Executor) executeBadgerBulk(ctx context.Context, badgerDB *badger.DB, srcDB, queryStr, targetBucket string, batchSize int) (int64, error) {
+func (e *Executor) executeBadgerBulk(ctx context.Context, badgerDB *badger.DB, srcDB, queryStr, targetBucket string, batchSize int, progressFn func(rowsRead, rowsWritten int64, elapsed time.Duration)) (int64, error) {
 	scanner, err := e.openKVBulkScanner(ctx, srcDB, queryStr)
 	if err != nil {
 		return 0, err
@@ -2949,6 +3682,7 @@ func (e *Executor) executeBadgerBulk(ctx context.Context, badgerDB *badger.DB, s
 	defer rows.Close()
 
 	var totalCopied int64
+	reportProgress := newThrottledProgressReporter(progressFn, 2*time.Second)
 	if batchSize <= 0 {
 		batchSize = 1000
 	}
@@ -2968,6 +3702,7 @@ func (e *Executor) executeBadgerBulk(ctx context.Context, badgerDB *badger.DB, s
 			if err := wb.Flush(); err != nil {
 				return fmt.Errorf("badger write batch flush error: %w", err)
 			}
+			reportProgress(totalCopied)
 			wb = badgerDB.NewWriteBatch()
 			batchCount = 0
 		}
@@ -2989,7 +3724,7 @@ func (e *Executor) executeBadgerBulk(ctx context.Context, badgerDB *badger.DB, s
 }
 
 // executeBoltBulk streams SQL query rows directly into a bbolt bucket using batch transactions.
-func (e *Executor) executeBoltBulk(ctx context.Context, boltDB *goBolt.DB, srcDB, queryStr, targetBucket string, batchSize int) (int64, error) {
+func (e *Executor) executeBoltBulk(ctx context.Context, boltDB *goBolt.DB, srcDB, queryStr, targetBucket string, batchSize int, progressFn func(rowsRead, rowsWritten int64, elapsed time.Duration)) (int64, error) {
 	scanner, err := e.openKVBulkScanner(ctx, srcDB, queryStr)
 	if err != nil {
 		return 0, err
@@ -2998,6 +3733,7 @@ func (e *Executor) executeBoltBulk(ctx context.Context, boltDB *goBolt.DB, srcDB
 	defer rows.Close()
 
 	var totalCopied int64
+	reportProgress := newThrottledProgressReporter(progressFn, 2*time.Second)
 	var batchRows [][2]string
 
 	flushBatch := func() error {
@@ -3020,6 +3756,7 @@ func (e *Executor) executeBoltBulk(ctx context.Context, boltDB *goBolt.DB, srcDB
 			return fmt.Errorf("bbolt batch commit error: %w", err)
 		}
 		totalCopied += int64(len(batchRows))
+		reportProgress(totalCopied)
 		batchRows = batchRows[:0]
 		return nil
 	}
@@ -3371,7 +4108,7 @@ func (e *Executor) executeEtcdKVNode(ctx context.Context, elem KVElement, result
 }
 
 // executeEtcdBulk streams SQL query rows directly into etcd key namespaces.
-func (e *Executor) executeEtcdBulk(ctx context.Context, etcdClient *clientv3.Client, srcDB, queryStr, targetBucket string, batchSize int) (int64, error) {
+func (e *Executor) executeEtcdBulk(ctx context.Context, etcdClient *clientv3.Client, srcDB, queryStr, targetBucket string, batchSize int, progressFn func(rowsRead, rowsWritten int64, elapsed time.Duration)) (int64, error) {
 	scanner, err := e.openKVBulkScanner(ctx, srcDB, queryStr)
 	if err != nil {
 		return 0, err
@@ -3380,6 +4117,7 @@ func (e *Executor) executeEtcdBulk(ctx context.Context, etcdClient *clientv3.Cli
 	defer rows.Close()
 
 	var totalCopied int64
+	reportProgress := newThrottledProgressReporter(progressFn, 2*time.Second)
 	if batchSize <= 0 {
 		batchSize = 128
 	} else if batchSize > 128 {
@@ -3403,6 +4141,7 @@ func (e *Executor) executeEtcdBulk(ctx context.Context, etcdClient *clientv3.Cli
 				return fmt.Errorf("etcd txn batch commit error: %w", tErr)
 			}
 		}
+		reportProgress(totalCopied)
 		batchOps = batchOps[:0]
 		return nil
 	}
@@ -3537,7 +4276,7 @@ func (e *Executor) executeRedisKVNode(ctx context.Context, elem KVElement, resul
 }
 
 // executeRedisBulk streams SQL query rows directly into Redis/Valkey using pipelined execution.
-func (e *Executor) executeRedisBulk(ctx context.Context, redisClient *redis.Client, srcDB, queryStr, targetBucket string, batchSize int) (int64, error) {
+func (e *Executor) executeRedisBulk(ctx context.Context, redisClient *redis.Client, srcDB, queryStr, targetBucket string, batchSize int, progressFn func(rowsRead, rowsWritten int64, elapsed time.Duration)) (int64, error) {
 	scanner, err := e.openKVBulkScanner(ctx, srcDB, queryStr)
 	if err != nil {
 		return 0, err
@@ -3550,6 +4289,7 @@ func (e *Executor) executeRedisBulk(ctx context.Context, redisClient *redis.Clie
 	}
 
 	var totalCopied int64
+	reportProgress := newThrottledProgressReporter(progressFn, 2*time.Second)
 	pipe := redisClient.Pipeline()
 	unflushed := 0
 
@@ -3562,6 +4302,7 @@ func (e *Executor) executeRedisBulk(ctx context.Context, redisClient *redis.Clie
 			return fmt.Errorf("redis pipeline flush error: %w", err)
 		}
 		totalCopied += int64(unflushed)
+		reportProgress(totalCopied)
 		unflushed = 0
 		return nil
 	}

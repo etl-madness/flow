@@ -66,6 +66,9 @@ type HTTPClientElement struct {
 	WriteBufferSize        *int   `xml:"write_buffer_size,attr"`
 	ReadBufferSize         *int   `xml:"read_buffer_size,attr"`
 	ForceAttemptHTTP2      *bool  `xml:"force_attempt_http2,attr"`
+
+	// Retry Policy Attributes
+	RetryPolicy
 }
 
 const maxCachedHTTPTransports = 64

@@ -27,3 +27,4 @@ Thumbs.db
 # SonarQube local scanner files
 run-sonarqube.ps1
 sonar-project.properties
+private/

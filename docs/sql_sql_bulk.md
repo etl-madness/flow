@@ -49,12 +49,17 @@ The `<sql>` node executes native SQL scripts directly on a registered database h
 | `db` / `database` | **Yes** | — | Name of the database configured in `<databases>`. |
 | `output_var` / `var` | No | — | Name of pipeline variable to capture the returned query result set or affected row count. |
 | `timeout` | No | — | Execution deadline duration (e.g., `30s`, `5m`). |
+| `retries` | No | `0` | Maximum number of retry attempts on transient errors (e.g., `database`, `http`, `filesystem`). |
+| `retry_delay` | No | `500ms` | Base delay between retry attempts (Go duration string). |
+| `retry_backoff` | No | `exponential` | Backoff strategy: `fixed`, `linear`, or `exponential` (with ±20% jitter). |
+| `retry_max_delay` | No | — | Optional maximum cap on backoff delay (e.g., `30s`). |
+| `retry_on` | No | `database,http,filesystem` | Comma-separated error classes eligible for retry (`canceled`, `validation`, and `configuration` are never retried). |
 
 #### Intelligent Query vs. DML Classification (`isDMLQuery`)
-Flow features a built-in token-aware SQL analyzer:
-- **Comments & CDATA Stripping**: Comments (`-- ...`, `/* ... */`) and XML CDATA sections are cleanly stripped prior to token inspection.
-- **Column Name Safety**: Queries selecting columns named `deleted_at`, `is_deleted`, `insert_ts`, or `update_count` are recognized as standard queries and are **not** misclassified as DML statements.
-- **Row-Returning Mutations**: Statements utilizing clauses like `RETURNING` (Postgres, SQLite, Oracle) or `OUTPUT` (SQL Server) are executed as queries so returned rows are preserved in `output_var`.
+Flow features a built-in state-machine SQL lexer (`scanFirstSQLStatement` / `scanSQLStatement`):
+- **Comments, Literals & Quoted Identifiers**: Skips `--` line comments, `/* ... */` block comments, XML CDATA wrappers, single-quoted string literals (`'...'` with `''` escapes), and quoted identifiers (`"..."`, `[...]`, `` `...` ``). An `INSERT` or `UPDATE` containing string literals like `'Customer returning item'` or `'Select option'` is never misclassified as a `SELECT`.
+- **Parenthesis Depth & CTE Awareness**: Tracks parenthesis nesting depth so `WITH cte AS (SELECT ...) INSERT ...` is executed as DML while `WITH cte AS (SELECT ...) SELECT ...` is executed as a query.
+- **Row-Returning Mutations**: Statements with top-level unquoted `RETURNING` (Postgres, SQLite, Oracle) or `OUTPUT` (SQL Server) clauses are executed as queries so returned rows are preserved in `output_var`.
 - **Summary Selects**: Complex multi-statement DML batches that conclude with a scalar summary (such as `SELECT @@ROWCOUNT;`) return that scalar result directly to `output_var`.
 
 ---
@@ -76,14 +81,22 @@ The `<sql_bulk>` node is an optimized streaming pipeline primitive that pipes ro
 | `check_constraints` | No | `false` | *(SQL Server)* Validates foreign keys/check constraints during bulk load. |
 | `fire_triggers` | No | `false` | *(SQL Server)* Fires insert triggers on the target table during bulk load. |
 | `keep_nulls` | No | `false` | *(SQL Server)* Preserves incoming `NULL` values instead of replacing with column defaults. |
+| `timeout` | No | — | Overall deadline for the entire streaming transfer (e.g., `10m`, `1h`). |
+| `stage_store` | No | — | *(Hive / Impala / SparkSQL)* Registered `hdfs` or `webhdfs` store used to stage rows to HDFS and load via `LOAD DATA INPATH`. |
+| `stage_prefix` | No | `/tmp/flow_stage` | *(Hive / Impala / SparkSQL)* HDFS directory prefix for temporary staging files. |
+| `stage_format` | No | `tsv` | *(Hive / Impala / SparkSQL)* Staging file format: `tsv` or `csv`. |
+| `retries` / `retry_*` | No | `0` | Optional node-level retry policy (`retries`, `retry_delay`, `retry_backoff`, `retry_max_delay`, `retry_on`). |
 | `output_var` | No | — | Stores total number of rows streamed to destination. |
 
-#### Dialect-Aware Parameter Limits & Prepared Batch Reuse
-For SQL Server (`sqlserver` / `mssql`), `<sql_bulk>` streams batches via native TDS `CopyIn`. For all other SQL engines, `<sql_bulk>` constructs multi-row parameterized `INSERT` statements using a pre-allocated buffer arena, automatically reuses a prepared statement across full-sized batches, and caps `batch_size` to respect each driver's maximum bind parameter limit (`max_params / column_count`):
-- **PostgreSQL (`postgres`, `postgresql`, `pgx`, `pq`) & MySQL (`mysql`)**: `65,535` parameters per batch.
-- **Oracle (`oracle`, `godror`, `go-ora`)**: `32,767` parameters per batch.
-- **SQLite (`sqlite`, `sqlite3`)**: `32,766` parameters per batch.
-- **Other fallback drivers**: `2,100` parameters per batch.
+#### Identifier Safety, Dialect Quoting, Parameter Limits & Live Progress
+- **Target Table Validation & Dialect Quoting**: `StreamETL` validates `target_table` against strict SQL identifier rules (`ValidateSQLTableRef`: `<table>` or `<schema>.<table>`) and automatically quotes table and column identifiers per dialect (`[col]` for SQL Server, `` `col` `` for MySQL/MariaDB/Hive/Impala/SparkSQL, `"col"` for PostgreSQL/Oracle/SQLite/Trino), preventing failures on reserved-word or spaced column names (`order`, `group`, `user`, `first name`).
+- **Live Progress Heartbeats**: During long transfers, `StreamETL` emits periodic `node.progress` (`EventNodeProgress`) telemetry events with `row_counts`, `rows_per_sec`, and `elapsed_ms` (default every `2s` via `ETLOptions.ProgressInterval`).
+- **Dialect-Aware Parameter Limits & Prepared Batch Reuse**: For SQL Server (`sqlserver` / `mssql`), `<sql_bulk>` streams batches via native TDS `CopyIn`. For Hive/Impala/SparkSQL with `stage_store` configured, rows stream to HDFS and load via `LOAD DATA INPATH` (see [`docs/hadoop.md`](hadoop.md)). For all other SQL engines, `<sql_bulk>` constructs multi-row parameterized `INSERT` statements using a pre-allocated buffer arena, automatically reuses a prepared statement across full-sized batches, and caps `batch_size` to respect each driver's maximum bind parameter limit (`max_params / column_count`):
+  - **PostgreSQL (`postgres`, `postgresql`, `pgx`, `pq`) & MySQL/MariaDB (`mysql`, `mariadb`)**: `65,535` parameters per batch.
+  - **Oracle (`oracle`, `godror`, `go-ora`)**: `32,767` parameters per batch.
+  - **SQLite (`sqlite`, `sqlite3`)**: `32,766` parameters per batch.
+  - **Hive / Impala / SparkSQL / Trino (`hive`, `hive2`, `impala`, `sparksql`, `trino`)**: `1,000` parameters per batch when falling back to direct `INSERT`.
+  - **Other fallback drivers**: `2,100` parameters per batch.
 
 ---
 
