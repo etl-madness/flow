@@ -1,11 +1,15 @@
 package flow
 
 import (
+	"bufio"
 	"context"
 	"database/sql"
+	"encoding/csv"
 	"fmt"
+	"path"
 	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	mssql "github.com/microsoft/go-mssqldb"
@@ -13,15 +17,29 @@ import (
 
 // ETLOptions encapsulates batching and engine-specific performance tuning flags.
 type ETLOptions struct {
-	BatchSize        int       // Number of rows per batch flush
-	Tablock          bool      // Acquire table lock for minimal logging on SQL Server
-	CheckConstraints bool      // Enforce target constraints during MSSQL bulk insert
-	FireTriggers     bool      // Execute target table triggers during MSSQL bulk insert
-	KeepNulls        bool      // Preserve explicit NULL values during MSSQL bulk insert
-	SrcConn          *sql.Conn // Optional pinned source connection (session scope)
-	DstConn          *sql.Conn // Optional pinned destination connection (session scope)
-	SrcTx            *sql.Tx   // Optional active source transaction
-	DstTx            *sql.Tx   // Optional active destination transaction
+	BatchSize        int                                                      // Number of rows per batch flush
+	Tablock          bool                                                     // Acquire table lock for minimal logging on SQL Server
+	CheckConstraints bool                                                     // Enforce target constraints during MSSQL bulk insert
+	FireTriggers     bool                                                     // Execute target table triggers during MSSQL bulk insert
+	KeepNulls        bool                                                     // Preserve explicit NULL values during MSSQL bulk insert
+	SrcConn          *sql.Conn                                                // Optional pinned source connection (session scope)
+	DstConn          *sql.Conn                                                // Optional pinned destination connection (session scope)
+	SrcTx            *sql.Tx                                                  // Optional active source transaction
+	DstTx            *sql.Tx                                                  // Optional active destination transaction
+	StageStore       string                                                   // Optional registered HDFS/WebHDFS store for Hive/Impala staged bulk loading
+	StagePrefix      string                                                   // Optional HDFS staging directory prefix (default "/tmp/flow_stage")
+	StageFormat      string                                                   // Optional staging file format: "tsv" (default) or "csv"
+	ProgressInterval time.Duration                                            // Interval between ProgressCallback invocations (default 2s)
+	ProgressCallback func(rowsRead, rowsWritten int64, elapsed time.Duration) // Optional live progress callback
+}
+
+func isHiveDriver(driver string) bool {
+	switch strings.ToLower(strings.TrimSpace(driver)) {
+	case "hive", "hive2", "impala", "sparksql":
+		return true
+	default:
+		return false
+	}
 }
 
 // formatPlaceholder formats query placeholders based on the destination database driver syntax.
@@ -29,7 +47,7 @@ func formatPlaceholder(driver string, paramIdx int) string {
 	switch strings.ToLower(driver) {
 	case "postgres", "postgresql", "pgx", "pq":
 		return "$" + strconv.Itoa(paramIdx)
-	case "mysql", "sqlite", "sqlite3":
+	case "mysql", "mariadb", "sqlite", "sqlite3", "hive", "hive2", "impala", "sparksql", "trino":
 		return "?"
 	case "oracle", "godror", "go-ora":
 		return ":" + strconv.Itoa(paramIdx)
@@ -44,17 +62,41 @@ func formatPlaceholder(driver string, paramIdx int) string {
 // by the target database driver.
 func maxParametersForDriver(driver string) int {
 	switch strings.ToLower(driver) {
-	case "postgres", "postgresql", "pgx", "pq", "mysql":
+	case "postgres", "postgresql", "pgx", "pq", "mysql", "mariadb":
 		return 65535
 	case "sqlite", "sqlite3":
 		return 32766
 	case "oracle", "godror", "go-ora":
 		return 32767
+	case "hive", "hive2", "impala", "sparksql", "trino":
+		return 1000
 	case "sqlserver", "mssql":
 		fallthrough
 	default:
 		return 2100
 	}
+}
+
+// quoteIdent quotes a single SQL identifier according to the target database dialect.
+func quoteIdent(driver, ident string) string {
+	switch strings.ToLower(strings.TrimSpace(driver)) {
+	case "sqlserver", "mssql", "azuresql", "azuread":
+		return "[" + strings.ReplaceAll(ident, "]", "]]") + "]"
+	case "mysql", "mariadb", "hive", "hive2", "impala", "sparksql":
+		return "`" + strings.ReplaceAll(ident, "`", "``") + "`"
+	default:
+		// ANSI SQL: postgres, postgresql, pgx, pq, oracle, sqlite, sqlite3, trino
+		return `"` + strings.ReplaceAll(ident, `"`, `""`) + `"`
+	}
+}
+
+// quoteTableRef quotes each dot-separated segment of a SQL table reference.
+func quoteTableRef(driver, tableRef string) string {
+	parts := strings.Split(strings.TrimSpace(tableRef), ".")
+	for i, p := range parts {
+		parts[i] = quoteIdent(driver, p)
+	}
+	return strings.Join(parts, ".")
 }
 
 // buildMultiRowInsertSQL constructs a parameterized multi-row INSERT statement using a
@@ -83,7 +125,7 @@ func buildMultiRowInsertSQL(driver, targetTable, colList string, numCols, numRow
 			case "postgres", "postgresql", "pgx", "pq":
 				b.WriteByte('$')
 				b.WriteString(strconv.Itoa(paramIdx))
-			case "mysql", "sqlite", "sqlite3":
+			case "mysql", "mariadb", "sqlite", "sqlite3", "hive", "hive2", "impala", "sparksql", "trino":
 				b.WriteByte('?')
 			case "oracle", "godror", "go-ora":
 				b.WriteByte(':')
@@ -159,6 +201,11 @@ func flushMSSQLBatch(ctx context.Context, dstDB *sql.DB, targetTable string, col
 
 // StreamETL streams query results line-by-line from a source database into a target database table.
 func StreamETL(ctx context.Context, r *Registry, srcDBName, queryStr, dstDBName, targetTable string, opts ETLOptions) (int64, error) {
+	targetTable = strings.TrimSpace(targetTable)
+	if err := ValidateSQLTableRef("target_table", targetTable); err != nil {
+		return 0, fmt.Errorf("invalid target table: %w", err)
+	}
+
 	batchSize := opts.BatchSize
 	if batchSize <= 0 {
 		batchSize = 10000
@@ -202,9 +249,23 @@ func StreamETL(ctx context.Context, r *Registry, srcDBName, queryStr, dstDBName,
 		return 0, fmt.Errorf("query returned 0 columns")
 	}
 
-	colList := strings.Join(cols, ", ")
+	if isHiveDriver(dstDriver) && strings.TrimSpace(opts.StageStore) != "" {
+		return streamToHiveViaHDFS(ctx, r, rows, numCols, dstDB, dstDriver, targetTable, opts)
+	}
+
 	lowerDstDriver := strings.ToLower(dstDriver)
 	isMSSQL := lowerDstDriver == "sqlserver" || lowerDstDriver == "mssql"
+
+	var colList string
+	var quotedTargetTable string
+	if !isMSSQL {
+		quotedCols := make([]string, len(cols))
+		for i, c := range cols {
+			quotedCols[i] = quoteIdent(dstDriver, c)
+		}
+		colList = strings.Join(quotedCols, ", ")
+		quotedTargetTable = quoteTableRef(dstDriver, targetTable)
+	}
 
 	// Enforce dialect-aware parameter limit for non-MSSQL multi-row INSERT statements
 	if !isMSSQL {
@@ -219,6 +280,12 @@ func StreamETL(ctx context.Context, r *Registry, srcDBName, queryStr, dstDBName,
 	}
 
 	var totalInserted int64 = 0
+	startTime := time.Now()
+	progressInterval := opts.ProgressInterval
+	if progressInterval <= 0 {
+		progressInterval = 2 * time.Second
+	}
+	lastReport := startTime.Add(-progressInterval)
 	batchRows := make([][]interface{}, 0, batchSize)
 	rowArena := make([]interface{}, batchSize*numCols)
 	scans := make([]interface{}, numCols)
@@ -254,7 +321,7 @@ func StreamETL(ctx context.Context, r *Registry, srcDBName, queryStr, dstDBName,
 			var execErr error
 			if nRows == batchSize {
 				if fullBatchSQL == "" {
-					fullBatchSQL = buildMultiRowInsertSQL(dstDriver, targetTable, colList, numCols, batchSize)
+					fullBatchSQL = buildMultiRowInsertSQL(dstDriver, quotedTargetTable, colList, numCols, batchSize)
 				}
 				if fullBatchStmt == nil {
 					if opts.DstTx != nil {
@@ -279,7 +346,7 @@ func StreamETL(ctx context.Context, r *Registry, srcDBName, queryStr, dstDBName,
 					}
 				}
 			} else {
-				insertSQL := buildMultiRowInsertSQL(dstDriver, targetTable, colList, numCols, nRows)
+				insertSQL := buildMultiRowInsertSQL(dstDriver, quotedTargetTable, colList, numCols, nRows)
 				if opts.DstTx != nil {
 					_, execErr = opts.DstTx.ExecContext(ctx, insertSQL, valueArgs...)
 				} else if opts.DstConn != nil {
@@ -294,6 +361,11 @@ func StreamETL(ctx context.Context, r *Registry, srcDBName, queryStr, dstDBName,
 		}
 
 		totalInserted += int64(nRows)
+		if opts.ProgressCallback != nil && time.Since(lastReport) >= progressInterval {
+			now := time.Now()
+			opts.ProgressCallback(totalInserted, totalInserted, now.Sub(startTime))
+			lastReport = now
+		}
 		for i := 0; i < nRows*numCols; i++ {
 			rowArena[i] = nil
 		}
@@ -389,4 +461,152 @@ func StreamETL(ctx context.Context, r *Registry, srcDBName, queryStr, dstDBName,
 	}
 
 	return totalInserted, nil
+}
+
+// streamToHiveViaHDFS streams source rows directly into a temporary HDFS staging file
+// in O(1) memory and executes LOAD DATA INPATH into the destination Hive/Impala table.
+func streamToHiveViaHDFS(ctx context.Context, r *Registry, rows *sql.Rows, numCols int, dstDB *sql.DB, dstDriver, targetTable string, opts ETLOptions) (int64, error) {
+	hdfsStore, err := r.GetHDFS(opts.StageStore)
+	if err != nil {
+		return 0, fmt.Errorf("hive stage store error: %w", err)
+	}
+
+	prefix := strings.TrimSpace(opts.StagePrefix)
+	if prefix == "" {
+		prefix = "/tmp/flow_stage"
+	}
+	format := strings.ToLower(strings.TrimSpace(opts.StageFormat))
+	ext := ".tsv"
+	if format == "csv" {
+		ext = ".csv"
+	}
+	stagePath := path.Join(prefix, fmt.Sprintf("flow_stage_%s%s", newExecutionID(), ext))
+
+	_ = hdfsStore.MkdirAll(ctx, prefix)
+
+	wc, err := hdfsStore.OpenWriter(ctx, stagePath, true)
+	if err != nil {
+		return 0, fmt.Errorf("failed opening HDFS staging writer at %q: %w", stagePath, err)
+	}
+	cleanupStage := true
+	defer func() {
+		if cleanupStage {
+			_ = hdfsStore.Remove(context.Background(), stagePath, false)
+		}
+	}()
+
+	bw := bufio.NewWriterSize(wc, 64*1024)
+	var csvWriter *csv.Writer
+	if format == "csv" {
+		csvWriter = csv.NewWriter(bw)
+	}
+
+	vals := make([]interface{}, numCols)
+	scans := make([]interface{}, numCols)
+	rowStrs := make([]string, numCols)
+	for i := range vals {
+		scans[i] = &vals[i]
+	}
+
+	var totalRows int64
+	startTime := time.Now()
+	progressInterval := opts.ProgressInterval
+	if progressInterval <= 0 {
+		progressInterval = 2 * time.Second
+	}
+	lastReport := startTime.Add(-progressInterval)
+
+	for rows.Next() {
+		select {
+		case <-ctx.Done():
+			_ = wc.Close()
+			return totalRows, ctx.Err()
+		default:
+		}
+		if err := rows.Scan(scans...); err != nil {
+			_ = wc.Close()
+			return totalRows, fmt.Errorf("row scan error: %w", err)
+		}
+		for i, v := range vals {
+			if v == nil {
+				if format == "csv" {
+					rowStrs[i] = ""
+				} else {
+					rowStrs[i] = `\N`
+				}
+			} else if b, ok := v.([]byte); ok {
+				rowStrs[i] = string(b)
+			} else {
+				rowStrs[i] = fmt.Sprintf("%v", v)
+			}
+			vals[i] = nil
+		}
+
+		if format == "csv" {
+			if err := csvWriter.Write(rowStrs); err != nil {
+				_ = wc.Close()
+				return totalRows, fmt.Errorf("hdfs csv stage write error: %w", err)
+			}
+		} else {
+			for i, cell := range rowStrs {
+				if i > 0 {
+					_ = bw.WriteByte('\t')
+				}
+				cell = strings.NewReplacer("\t", " ", "\n", " ", "\r", " ").Replace(cell)
+				if _, err := bw.WriteString(cell); err != nil {
+					_ = wc.Close()
+					return totalRows, fmt.Errorf("hdfs tsv stage write error: %w", err)
+				}
+			}
+			if err := bw.WriteByte('\n'); err != nil {
+				_ = wc.Close()
+				return totalRows, fmt.Errorf("hdfs tsv newline write error: %w", err)
+			}
+		}
+
+		totalRows++
+		if opts.ProgressCallback != nil && time.Since(lastReport) >= progressInterval {
+			now := time.Now()
+			opts.ProgressCallback(totalRows, totalRows, now.Sub(startTime))
+			lastReport = now
+		}
+	}
+	if err := rows.Err(); err != nil {
+		_ = wc.Close()
+		return totalRows, fmt.Errorf("rows iteration error: %w", err)
+	}
+	if csvWriter != nil {
+		csvWriter.Flush()
+		if err := csvWriter.Error(); err != nil {
+			_ = wc.Close()
+			return totalRows, fmt.Errorf("hdfs csv stage flush error: %w", err)
+		}
+	}
+	if err := bw.Flush(); err != nil {
+		_ = wc.Close()
+		return totalRows, fmt.Errorf("hdfs stage buffer flush error: %w", err)
+	}
+	if err := wc.Close(); err != nil {
+		return totalRows, fmt.Errorf("hdfs stage close error: %w", err)
+	}
+
+	if totalRows == 0 {
+		return 0, nil
+	}
+
+	escapedPath := strings.ReplaceAll(stagePath, "'", "\\'")
+	loadSQL := fmt.Sprintf("LOAD DATA INPATH '%s' INTO TABLE %s", escapedPath, quoteTableRef(dstDriver, targetTable))
+	var execErr error
+	if opts.DstTx != nil {
+		_, execErr = opts.DstTx.ExecContext(ctx, loadSQL)
+	} else if opts.DstConn != nil {
+		_, execErr = opts.DstConn.ExecContext(ctx, loadSQL)
+	} else {
+		_, execErr = dstDB.ExecContext(ctx, loadSQL)
+	}
+	if execErr != nil {
+		return 0, fmt.Errorf("hive LOAD DATA INPATH failed for table '%s': %w", targetTable, execErr)
+	}
+	cleanupStage = false
+	return totalRows, nil
 }

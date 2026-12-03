@@ -8,7 +8,7 @@ This guide explains how timeouts, deadlines, and connection lifetimes are config
 
 ### Standard Go Duration Format (All Node `timeout` Attributes)
 
-All node-level timeout attributes (`<sql>`, `<sql_bulk>`, `<group>`, and `<http_client>`) are parsed using Go's standard [`time.ParseDuration`](https://pkg.go.dev/time#ParseDuration) function.
+All node-level timeout attributes (`<sql>`, `<sql_bulk>`, `<group>`, `<http_client>`, `<lock>`, `<hdfs>`, `<hadoop_job>`) and retry backoff durations (`retry_delay`, `retry_max_delay`) are parsed using Go's standard [`time.ParseDuration`](https://pkg.go.dev/time#ParseDuration) function.
 
 A duration string is a sequence of decimal numbers, each with an optional fractional part and a required **unit suffix**:
 
@@ -48,6 +48,10 @@ Unlike node-level `timeout` attributes, `<database>` connection pool duration at
 | **`<group>`** | `timeout` | **Unlimited** *(inherits parent `ctx`)* | Go `time.Duration` (`> 0`) | Active **only** when `transaction="true"` (alias `tx="true"`) or `session="true"` (aliases `pin_connection`, `pin_conn`, `sticky`) is set. Applies a shared deadline across all child nodes in the group and automatically rolls back uncommitted transactions on timeout. |
 | **`<http_client>`** | `timeout` | **`30s`** | Go `time.Duration` (`> 0`) | End-to-end `http.Client.Timeout` (dial + TLS + request + response headers + body read). Defaults to `30s` if omitted, `<= 0`, or invalid. Also honors parent `ctx` via `req.WithContext(ctx)`. |
 | **`<http_client>`** *(Transport)* | `tls_handshake_timeout`<br>`idle_conn_timeout`<br>`response_header_timeout`<br>`expect_continue_timeout` | **`10s`**<br>**`90s`**<br>**`0` (unlimited)**<br>**`1s`** | Go `time.Duration` | Configures the pooled `*http.Transport` cloned from `http.DefaultTransport` (which also includes a `30s` TCP dial timeout and `30s` TCP keep-alive interval). |
+| **`<lock>`** | `timeout`<br>`ttl` | `timeout`: **`0`** *(try once)*<br>`ttl`: **`30s`** | Go `time.Duration` | `timeout` bounds how long `<lock>` polls `AcquireLock` waiting for a busy lock; `ttl` sets the lease duration for Redis, etcd, and SQLite/Oracle lease locks. |
+| **`<hdfs>`** | `timeout` | **Unlimited** *(inherits parent `ctx`)* | Go `time.Duration` (`> 0`) | Wraps HDFS/WebHDFS filesystem operations (`list`, `stat`, `mkdir`, `get`, `put`, `move`, `delete`) in `context.WithTimeout`. |
+| **`<hadoop_job>`** (`<livy>`, `<yarn_job>`) | `timeout`<br>`poll_interval` | `timeout`: **`30m`**<br>`poll_interval`: **`3s`** | Go `time.Duration` (`> 0`) | Bounds overall Livy batch or YARN application wait time. On timeout or cancellation, automatically sends `DELETE /batches/{id}` (Livy) or `PUT .../state {"state":"KILLED"}` (YARN). |
+| **Retry Policy** (`<sql>`, `<sql_bulk>`, `<http_client>`, `<script>`, `<kv>`, `<kv_bulk>`, `<hdfs>`, `<hadoop_job>`) | `retry_delay`<br>`retry_max_delay` | `retry_delay`: **`500ms`**<br>`retry_max_delay`: **None** | Go `time.Duration` | Controls backoff wait between retry attempts (`fixed`, `linear`, or `exponential` with ±20% jitter). Waits immediately abort on `ctx.Done()`. |
 | **`<script>`** (`shell`, `pwsh`, `bash`, `cmd`, `csx`, etc.) | *(None — use enclosing `<group>` or pipeline `ctx`)* | **Unlimited** *(inherits parent `ctx`)* | N/A | Uses `exec.CommandContext(ctx, ...)`. OS child process is killed when `ctx` expires. |
 | **`<script language="lua">`** | *(None — use enclosing `<group>` or pipeline `ctx`)* | **Unlimited** *(inherits parent `ctx`)* | N/A | Binds `L.SetContext(ctx)` on the `gopher-lua` VM; halts execution immediately when `ctx` expires. |
 | **`<script language="go">`** | *(None — use enclosing `<group>` or pipeline `ctx`)* | **Unlimited** *(inherits parent `ctx`)* | N/A | Exports `host/db.StreamETL` bound to `ctx`. Synchronous Go evaluation runs until completion or `StreamETL` context cancellation. |
@@ -233,6 +237,7 @@ If not explicitly set on `<database>`, defaults are chosen based on the `workloa
 | `(omitted)` or `"oltp"` | `25` | `10` | **`5m`** (`300s`) | **`2m`** (`120s`) |
 | `"bulk"` | `50` | `25` | **`30m`** (`1800s`) | **`10m`** (`600s`) |
 | `"analytics"` | `15` | `8` | **`30m`** (`1800s`) | **`10m`** (`600s`) |
+| `"hadoop"` / `"warehouse"` | `10` | `5` | **`45m`** (`2700s`) | **`15m`** (`900s`) |
 | `"batch"` | `20` | `10` | **`15m`** (`900s`) | **`5m`** (`300s`) |
 
 ```xml
@@ -324,9 +329,11 @@ func main() {
 }
 ```
 
-### How Timeouts Appear in Observability & Telemetry
+### How Timeouts & Cancellation Appear in Observability & Telemetry
 
-1. **Error Classification**: When a node or pipeline is terminated by `context.DeadlineExceeded` or `context.Canceled`, `ClassifyError` (`observability.go`) categorizes the failure as:
+1. **Error Classification & Fail-Fast Retries**: When a node or pipeline is terminated by `context.DeadlineExceeded` or `context.Canceled`, `ClassifyError` (`observability.go`) categorizes the failure as:
    - `Status`: `RunStatusCanceled` (`"canceled"`)
    - `ErrorClass`: `ErrorClassCanceled` (`"canceled"`)
-2. **Internal Host Identity DNS Timeout**: At the start of the first pipeline run in a process, `runtimeIdentity()` resolves the machine's FQDN using a bounded **`250ms`** timeout (`context.WithTimeout(context.Background(), 250*time.Millisecond)`) and caches the result with `sync.Once` so slow or unreachable DNS servers never delay pipeline execution.
+   - Nodes with `retries > 0` **never retry** `ErrorClassCanceled`, `ErrorClassValidation`, or `ErrorClassConfiguration`.
+2. **Per-Run Cancellation Registry (`Executor.CancelRun`)**: Every run started via `ExecuteRun` / `Execute` is tracked by its `RunID` on `Executor`. Callers (such as `go-flowAPI`) can list active runs with `exec.ActiveRunIDs()` and abort a specific in-flight run with `exec.CancelRun(runID)` without canceling sibling runs or the host server context.
+3. **Internal Host Identity DNS Timeout**: At the start of the first pipeline run in a process, `runtimeIdentity()` resolves the machine's FQDN using a bounded **`250ms`** timeout (`context.WithTimeout(context.Background(), 250*time.Millisecond)`) and caches the result with `sync.Once` so slow or unreachable DNS servers never delay pipeline execution.

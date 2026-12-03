@@ -6,16 +6,24 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net"
+	"net/http"
 	"net/url"
 	"os"
 	"os/user"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
+
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/trace"
 )
 
 type RunStatus string
@@ -107,6 +115,7 @@ const (
 	EventNodeFinished    EventType = "node.finished"
 	EventAttemptStarted  EventType = "attempt.started"
 	EventAttemptFinished EventType = "attempt.finished"
+	EventNodeProgress    EventType = "node.progress"
 )
 
 type ExecutionEvent struct {
@@ -125,6 +134,8 @@ type ExecutionEvent struct {
 	Hostname          string     `json:"hostname,omitempty"`
 	OptionsPath       string     `json:"options_path,omitempty"`
 	RowCounts         RowCounts  `json:"row_counts,omitempty"`
+	RowsPerSec        float64    `json:"rows_per_sec,omitempty"`
+	ElapsedMs         int64      `json:"elapsed_ms,omitempty"`
 	ErrorClass        ErrorClass `json:"error_class,omitempty"`
 	ErrorMessage      string     `json:"error_message,omitempty"`
 }
@@ -142,6 +153,332 @@ func (s *JSONLineSink) Emit(_ context.Context, event ExecutionEvent) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return json.NewEncoder(s.Writer).Encode(event)
+}
+
+var defaultPromBuckets = []float64{0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30, 60, 300}
+
+type promNodeKey struct {
+	nodeKind string
+	status   string
+}
+
+type promRowKey struct {
+	direction string
+	nodeKind  string
+}
+
+type promHistogram struct {
+	buckets []uint64
+	sum     float64
+	count   uint64
+}
+
+// PrometheusSink implements EventSink and http.Handler to expose pipeline metrics
+// in Prometheus text exposition format with zero third-party dependencies.
+type PrometheusSink struct {
+	mu             sync.Mutex
+	buckets        []float64
+	runsTotal      map[string]uint64
+	nodeDuration   map[promNodeKey]*promHistogram
+	rowsProcessed  map[promRowKey]uint64
+	activeNodes    map[string]int64
+	nodeStartTimes map[string]time.Time
+}
+
+// NewPrometheusSink returns an initialized PrometheusSink ready to receive events and serve /metrics.
+func NewPrometheusSink() *PrometheusSink {
+	return &PrometheusSink{
+		buckets:        append([]float64(nil), defaultPromBuckets...),
+		runsTotal:      make(map[string]uint64),
+		nodeDuration:   make(map[promNodeKey]*promHistogram),
+		rowsProcessed:  make(map[promRowKey]uint64),
+		activeNodes:    make(map[string]int64),
+		nodeStartTimes: make(map[string]time.Time),
+	}
+}
+
+func (s *PrometheusSink) Emit(_ context.Context, event ExecutionEvent) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	switch event.Type {
+	case EventRunFinished:
+		status := string(event.Status)
+		if status == "" {
+			status = "unknown"
+		}
+		s.runsTotal[status]++
+
+	case EventNodeStarted:
+		kind := event.NodeKind
+		if kind == "" {
+			kind = "unknown"
+		}
+		s.activeNodes[kind]++
+		if event.ExecutionID != "" {
+			ts := event.OccurredAt
+			if ts.IsZero() {
+				ts = time.Now().UTC()
+			}
+			s.nodeStartTimes[event.ExecutionID] = ts
+		}
+
+	case EventNodeFinished:
+		kind := event.NodeKind
+		if kind == "" {
+			kind = "unknown"
+		}
+		if s.activeNodes[kind] > 0 {
+			s.activeNodes[kind]--
+		}
+
+		status := string(event.Status)
+		if status == "" {
+			status = "unknown"
+		}
+		if startAt, ok := s.nodeStartTimes[event.ExecutionID]; ok {
+			delete(s.nodeStartTimes, event.ExecutionID)
+			endAt := event.OccurredAt
+			if endAt.IsZero() {
+				endAt = time.Now().UTC()
+			}
+			durSec := endAt.Sub(startAt).Seconds()
+			if durSec < 0 {
+				durSec = 0
+			}
+			key := promNodeKey{nodeKind: kind, status: status}
+			hist, exists := s.nodeDuration[key]
+			if !exists {
+				hist = &promHistogram{buckets: make([]uint64, len(s.buckets))}
+				s.nodeDuration[key] = hist
+			}
+			for i, upper := range s.buckets {
+				if durSec <= upper {
+					hist.buckets[i]++
+				}
+			}
+			hist.sum += durSec
+			hist.count++
+		}
+
+		if event.RowCounts.Read > 0 {
+			s.rowsProcessed[promRowKey{direction: "read", nodeKind: kind}] += uint64(event.RowCounts.Read)
+		}
+		if event.RowCounts.Written > 0 {
+			s.rowsProcessed[promRowKey{direction: "written", nodeKind: kind}] += uint64(event.RowCounts.Written)
+		}
+		if event.RowCounts.Affected > 0 {
+			s.rowsProcessed[promRowKey{direction: "affected", nodeKind: kind}] += uint64(event.RowCounts.Affected)
+		}
+	}
+
+	return nil
+}
+
+func escapePromLabel(v string) string {
+	v = strings.ReplaceAll(v, `\`, `\\`)
+	v = strings.ReplaceAll(v, "\n", `\n`)
+	v = strings.ReplaceAll(v, `"`, `\"`)
+	return v
+}
+
+// ServeHTTP renders all tracked metrics in Prometheus text exposition format.
+func (s *PrometheusSink) ServeHTTP(w http.ResponseWriter, _ *http.Request) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	w.Header().Set("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
+
+	var b strings.Builder
+
+	b.WriteString("# HELP flow_runs_total Total number of completed pipeline runs by status.\n")
+	b.WriteString("# TYPE flow_runs_total counter\n")
+	runStatuses := make([]string, 0, len(s.runsTotal))
+	for st := range s.runsTotal {
+		runStatuses = append(runStatuses, st)
+	}
+	sort.Strings(runStatuses)
+	for _, st := range runStatuses {
+		fmt.Fprintf(&b, "flow_runs_total{status=\"%s\"} %d\n", escapePromLabel(st), s.runsTotal[st])
+	}
+
+	b.WriteString("# HELP flow_node_duration_seconds Duration of pipeline node executions in seconds.\n")
+	b.WriteString("# TYPE flow_node_duration_seconds histogram\n")
+	durKeys := make([]promNodeKey, 0, len(s.nodeDuration))
+	for k := range s.nodeDuration {
+		durKeys = append(durKeys, k)
+	}
+	sort.Slice(durKeys, func(i, j int) bool {
+		if durKeys[i].nodeKind != durKeys[j].nodeKind {
+			return durKeys[i].nodeKind < durKeys[j].nodeKind
+		}
+		return durKeys[i].status < durKeys[j].status
+	})
+	for _, k := range durKeys {
+		hist := s.nodeDuration[k]
+		kind := escapePromLabel(k.nodeKind)
+		status := escapePromLabel(k.status)
+		for i, upper := range s.buckets {
+			fmt.Fprintf(&b, "flow_node_duration_seconds_bucket{node_kind=\"%s\",status=\"%s\",le=\"%s\"} %d\n",
+				kind, status, strconv.FormatFloat(upper, 'g', -1, 64), hist.buckets[i])
+		}
+		fmt.Fprintf(&b, "flow_node_duration_seconds_bucket{node_kind=\"%s\",status=\"%s\",le=\"+Inf\"} %d\n", kind, status, hist.count)
+		fmt.Fprintf(&b, "flow_node_duration_seconds_sum{node_kind=\"%s\",status=\"%s\"} %s\n", kind, status, strconv.FormatFloat(hist.sum, 'g', -1, 64))
+		fmt.Fprintf(&b, "flow_node_duration_seconds_count{node_kind=\"%s\",status=\"%s\"} %d\n", kind, status, hist.count)
+	}
+
+	b.WriteString("# HELP flow_rows_processed_total Total number of rows processed by direction and node kind.\n")
+	b.WriteString("# TYPE flow_rows_processed_total counter\n")
+	rowKeys := make([]promRowKey, 0, len(s.rowsProcessed))
+	for k := range s.rowsProcessed {
+		rowKeys = append(rowKeys, k)
+	}
+	sort.Slice(rowKeys, func(i, j int) bool {
+		if rowKeys[i].direction != rowKeys[j].direction {
+			return rowKeys[i].direction < rowKeys[j].direction
+		}
+		return rowKeys[i].nodeKind < rowKeys[j].nodeKind
+	})
+	for _, k := range rowKeys {
+		fmt.Fprintf(&b, "flow_rows_processed_total{direction=\"%s\",node_kind=\"%s\"} %d\n",
+			escapePromLabel(k.direction), escapePromLabel(k.nodeKind), s.rowsProcessed[k])
+	}
+
+	b.WriteString("# HELP flow_active_nodes Current number of active in-flight pipeline nodes by kind.\n")
+	b.WriteString("# TYPE flow_active_nodes gauge\n")
+	activeKinds := make([]string, 0, len(s.activeNodes))
+	for k := range s.activeNodes {
+		activeKinds = append(activeKinds, k)
+	}
+	sort.Strings(activeKinds)
+	for _, k := range activeKinds {
+		fmt.Fprintf(&b, "flow_active_nodes{node_kind=\"%s\"} %d\n", escapePromLabel(k), s.activeNodes[k])
+	}
+
+	_, _ = io.WriteString(w, b.String())
+}
+
+type otelSpanEntry struct {
+	ctx  context.Context
+	span trace.Span
+}
+
+// OTelTraceSink implements EventSink to emit correlated OpenTelemetry root and child spans
+// for pipeline runs and node executions.
+type OTelTraceSink struct {
+	tracer    trace.Tracer
+	mu        sync.Mutex
+	runSpans  map[string]otelSpanEntry
+	nodeSpans map[string]otelSpanEntry
+}
+
+// NewOTelTraceSink creates an OTelTraceSink backed by the provided Tracer
+// (or the global OpenTelemetry tracer if tracer is nil).
+func NewOTelTraceSink(tracer trace.Tracer) *OTelTraceSink {
+	if tracer == nil {
+		tracer = otel.Tracer("github.com/etl-madness/flow")
+	}
+	return &OTelTraceSink{
+		tracer:    tracer,
+		runSpans:  make(map[string]otelSpanEntry),
+		nodeSpans: make(map[string]otelSpanEntry),
+	}
+}
+
+func (s *OTelTraceSink) Emit(ctx context.Context, event ExecutionEvent) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	switch event.Type {
+	case EventRunStarted:
+		if ctx == nil {
+			ctx = context.Background()
+		}
+		spanCtx, span := s.tracer.Start(ctx, "flow.run",
+			trace.WithAttributes(
+				attribute.String("run_id", event.RunID),
+				attribute.String("options_path", event.OptionsPath),
+			),
+		)
+		s.runSpans[event.RunID] = otelSpanEntry{ctx: spanCtx, span: span}
+
+	case EventNodeStarted:
+		parentCtx := ctx
+		if event.ParentExecutionID != "" {
+			if parent, ok := s.nodeSpans[event.ParentExecutionID]; ok {
+				parentCtx = parent.ctx
+			}
+		} else if root, ok := s.runSpans[event.RunID]; ok {
+			parentCtx = root.ctx
+		}
+		if parentCtx == nil {
+			parentCtx = context.Background()
+		}
+		spanName := "flow.node"
+		if event.NodeKind != "" {
+			spanName = "flow.node." + event.NodeKind
+		}
+		spanCtx, span := s.tracer.Start(parentCtx, spanName,
+			trace.WithAttributes(
+				attribute.String("run_id", event.RunID),
+				attribute.String("execution_id", event.ExecutionID),
+				attribute.String("node_id", event.NodeID),
+				attribute.String("node_kind", event.NodeKind),
+				attribute.String("node_path", event.NodePath),
+			),
+		)
+		if event.ExecutionID != "" {
+			s.nodeSpans[event.ExecutionID] = otelSpanEntry{ctx: spanCtx, span: span}
+		}
+
+	case EventNodeFinished:
+		entry, ok := s.nodeSpans[event.ExecutionID]
+		if !ok {
+			return nil
+		}
+		delete(s.nodeSpans, event.ExecutionID)
+		attrs := []attribute.KeyValue{
+			attribute.String("status", string(event.Status)),
+			attribute.Int64("rows_read", event.RowCounts.Read),
+			attribute.Int64("rows_written", event.RowCounts.Written),
+			attribute.Int64("rows_affected", event.RowCounts.Affected),
+		}
+		if event.ErrorClass != "" {
+			attrs = append(attrs, attribute.String("error_class", string(event.ErrorClass)))
+		}
+		entry.span.SetAttributes(attrs...)
+		if event.Status == RunStatusFailed || event.Status == RunStatusCanceled {
+			entry.span.SetStatus(codes.Error, event.ErrorMessage)
+		} else {
+			entry.span.SetStatus(codes.Ok, "")
+		}
+		entry.span.End()
+
+	case EventRunFinished:
+		entry, ok := s.runSpans[event.RunID]
+		if !ok {
+			return nil
+		}
+		delete(s.runSpans, event.RunID)
+		attrs := []attribute.KeyValue{
+			attribute.String("status", string(event.Status)),
+			attribute.Int64("rows_read", event.RowCounts.Read),
+			attribute.Int64("rows_written", event.RowCounts.Written),
+			attribute.Int64("rows_affected", event.RowCounts.Affected),
+		}
+		if event.ErrorClass != "" {
+			attrs = append(attrs, attribute.String("error_class", string(event.ErrorClass)))
+		}
+		entry.span.SetAttributes(attrs...)
+		if event.Status == RunStatusFailed || event.Status == RunStatusCanceled {
+			entry.span.SetStatus(codes.Error, event.ErrorMessage)
+		} else {
+			entry.span.SetStatus(codes.Ok, "")
+		}
+		entry.span.End()
+	}
+
+	return nil
 }
 
 func ClassifyError(err error) ErrorClass {
@@ -254,6 +591,48 @@ func (c *runCollector) startNode(ctx context.Context, parentID, nodeID, nodeKind
 	c.emit(ctx, event)
 	c.emit(ctx, eventFromNode(EventAttemptStarted, node))
 	return context.WithValue(ctx, executionScopeKey{}, &executionScope{collector: c, parentExecutionID: executionID, path: path}), executionID
+}
+
+func (c *runCollector) recordAttemptRetry(ctx context.Context, executionID string, nextAttempt int, prevErrClass ErrorClass, prevErrMsg string) {
+	now := time.Now().UTC()
+	redactedErr := redactErrorMessage(prevErrMsg)
+	if redactedErr == "" {
+		redactedErr = "pipeline node attempt failed"
+	}
+
+	c.mu.Lock()
+	for index := range c.run.Nodes {
+		node := &c.run.Nodes[index]
+		if node.ExecutionID != executionID {
+			continue
+		}
+		if len(node.Attempts) > 0 {
+			prev := &node.Attempts[len(node.Attempts)-1]
+			prev.FinishedAt = now
+			prev.Status = RunStatusFailed
+			prev.ErrorClass = prevErrClass
+			prev.ErrorMessage = redactedErr
+		}
+		failedSnapshot := *node
+		failedSnapshot.Status = RunStatusFailed
+		failedSnapshot.ErrorClass = prevErrClass
+		failedSnapshot.ErrorMessage = redactedErr
+
+		node.Attempts = append(node.Attempts, AttemptResult{
+			Attempt:   nextAttempt,
+			StartedAt: now,
+		})
+		nextSnapshot := *node
+		nextSnapshot.Status = ""
+		nextSnapshot.ErrorClass = ""
+		nextSnapshot.ErrorMessage = ""
+		c.mu.Unlock()
+
+		c.emit(ctx, eventFromNode(EventAttemptFinished, failedSnapshot))
+		c.emit(ctx, eventFromNode(EventAttemptStarted, nextSnapshot))
+		return
+	}
+	c.mu.Unlock()
 }
 
 func (c *runCollector) finishNode(ctx context.Context, executionID string, hasError bool, result ScriptResult) {
@@ -531,6 +910,21 @@ func nodeIdentity(node PipelineNode) (string, string) {
 		return "foreach", node.GroupID
 	case NodeWhile:
 		return "while", node.GroupID
+	case NodeLock:
+		if node.Lock != nil {
+			return "lock", node.Lock.ID
+		}
+		return "lock", node.GroupID
+	case NodeHDFS:
+		if node.HDFS != nil {
+			return "hdfs", node.HDFS.ID
+		}
+		return "hdfs", ""
+	case NodeHadoopJob:
+		if node.HadoopJob != nil {
+			return "hadoop_job", node.HadoopJob.ID
+		}
+		return "hadoop_job", ""
 	default:
 		return "unknown", ""
 	}

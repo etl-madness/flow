@@ -37,6 +37,39 @@ type DatabaseConfig struct {
 	Workload         string        // Optional workload profile for tuning defaults (e.g. oltp, bulk, analytics, batch)
 }
 
+// RetryPolicy configures node-level retry and backoff behavior on transient failures.
+type RetryPolicy struct {
+	Retries       int    `xml:"retries,attr"`
+	RetryDelay    string `xml:"retry_delay,attr"`
+	RetryBackoff  string `xml:"retry_backoff,attr"`   // "fixed", "linear", "exponential" (default)
+	RetryMaxDelay string `xml:"retry_max_delay,attr"`
+	RetryOn       string `xml:"retry_on,attr"`        // comma-separated ErrorClass values
+}
+
+func applyRetryAttr(p *RetryPolicy, attrName, attrVal string) bool {
+	switch attrName {
+	case "retries":
+		if n, err := strconv.Atoi(strings.TrimSpace(attrVal)); err == nil && n >= 0 {
+			p.Retries = n
+		}
+		return true
+	case "retry_delay":
+		p.RetryDelay = attrVal
+		return true
+	case "retry_backoff":
+		p.RetryBackoff = strings.ToLower(strings.TrimSpace(attrVal))
+		return true
+	case "retry_max_delay":
+		p.RetryMaxDelay = attrVal
+		return true
+	case "retry_on":
+		p.RetryOn = attrVal
+		return true
+	default:
+		return false
+	}
+}
+
 // ScriptItem represents an executable script payload (such as Go, Lua, Shell, or .NET script) with metadata.
 type ScriptItem struct {
 	ID               string // Unique identifier of the script
@@ -53,6 +86,7 @@ type ScriptItem struct {
 	CheckConstraints bool   // Evaluate constraints during MSSQL bulk insert
 	FireTriggers     bool   // Execute target table triggers during MSSQL bulk insert
 	KeepNulls        bool   // Preserve explicit NULL values during MSSQL bulk insert
+	RetryPolicy
 }
 type SQLElement struct {
 	ID        string // Unique identifier of the script
@@ -61,6 +95,7 @@ type SQLElement struct {
 	OutputVar string // Environment variable to store the command's outputs or logs into
 	Code      string // Inner script text/payload
 	Timeout   string // Optional execution timeout duration (e.g. 30s, 45m)
+	RetryPolicy
 }
 type SQLBulkElement struct {
 	ID               string // Unique identifier of the script
@@ -76,6 +111,10 @@ type SQLBulkElement struct {
 	FireTriggers     bool   // Execute target table triggers during MSSQL bulk insert
 	KeepNulls        bool   // Preserve explicit NULL values during MSSQL bulk insert
 	Timeout          string // Optional execution timeout duration (e.g. 10m, 1h)
+	StageStore       string // Optional registered HDFS/WebHDFS store for Hive/Impala staged bulk loads
+	StagePrefix      string // Optional HDFS staging directory prefix (default "/tmp/flow_stage")
+	StageFormat      string // Optional staging file format: "tsv" (default) or "csv"
+	RetryPolicy
 }
 
 // NodeKind represents the structural type of a PipelineNode.
@@ -113,6 +152,9 @@ const (
 	NodeAssert     // New enum item for assert operation
 	NodeKV         // New enum item for key-value store operations
 	NodeKVBulk     // New enum item for bulk key-value store operations
+	NodeLock       // Distributed mutual-exclusion lock container
+	NodeHDFS       // HDFS / WebHDFS distributed filesystem operation
+	NodeHadoopJob  // YARN / Apache Livy Hadoop job submission node
 )
 
 // PipelineNode is an AST node in the pipeline execution tree.
@@ -147,6 +189,64 @@ type PipelineNode struct {
 	SQLBulk       *SQLBulkElement      // New payload field for bulk SQL execution
 	KV            *KVElement           // New payload field for key-value store operations
 	KVBulk        *KVBulkElement       // New payload field for bulk key-value store operations
+	Lock          *LockElement         // Distributed lock container payload
+	HDFS          *HDFSElement         // HDFS / WebHDFS operation payload
+	HadoopJob     *HadoopJobElement    // YARN / Apache Livy job payload
+}
+
+// HDFSElement represents an <hdfs> filesystem step (list, get, put, mkdir, delete, move, stat).
+type HDFSElement struct {
+	ID         string
+	DBName     string
+	Op         string // "list", "get", "put", "mkdir", "delete", "move", "stat"
+	RemotePath string
+	DestPath   string // Destination path for "move"/"rename"
+	LocalPath  string // Local file path for "get"/"put" (confined by workDir)
+	Overwrite  bool
+	Recursive  bool
+	OutputVar  string
+	Timeout    string
+	RetryPolicy
+}
+
+// HadoopJobElement represents a <hadoop_job> YARN ResourceManager or Apache Livy job submission step.
+type HadoopJobElement struct {
+	ID           string
+	Engine       string // "livy" (default) or "yarn"
+	URL          string // Base Livy or YARN ResourceManager URL
+	Auth         string // "none", "basic", "kerberos" / "spnego"
+	User         string
+	Password     string
+	SPN          string
+	Keytab       string
+	CCache       string
+	Principal    string
+	Realm        string
+	Krb5Conf     string
+	TLSInsecure  bool
+	File         string // Application jar / pyFile (Livy)
+	ClassName    string // Main class name (Livy)
+	Args         string // JSON array or comma-separated args (Livy)
+	Conf         string // JSON object of Spark/YARN conf properties
+	Queue        string // YARN queue name
+	JobName      string // Application / batch name
+	Payload      string // Optional raw JSON body (inline chardata) overriding structured fields
+	Wait         bool   // Poll until terminal state (default true)
+	PollInterval string // Poll interval (default 3s)
+	Timeout      string // Overall wait timeout (default 30m)
+	OutputVar    string
+	JobIDVar     string
+	RetryPolicy
+}
+
+// LockElement represents a <lock> mutual-exclusion container node.
+type LockElement struct {
+	ID       string
+	DBName   string
+	Key      string
+	Timeout  string
+	TTL      string
+	Children []PipelineNode
 }
 type KVElement struct {
 	ID        string `xml:"id,attr"`
@@ -158,6 +258,7 @@ type KVElement struct {
 	VarName   string `xml:"var,attr"`
 	OutputVar string `xml:"output_var,attr"`
 	Code      string `xml:",chardata"`
+	RetryPolicy
 }
 
 type KVBulkElement struct {
@@ -171,6 +272,7 @@ type KVBulkElement struct {
 	VarName      string `xml:"var,attr"`
 	OutputVar    string `xml:"output_var,attr"`
 	Code         string `xml:",chardata"`
+	RetryPolicy
 }
 type AssertElement struct {
 	ID           string         `xml:"id,attr"`
@@ -521,6 +623,8 @@ func parseNodeElement(decoder *xml.Decoder, se xml.StartElement, scriptIndex *in
 				elem.VarName = attr.Value
 			case "output_var", "out_var", "output_variable":
 				elem.OutputVar = attr.Value
+			default:
+				applyRetryAttr(&elem.RetryPolicy, strings.ToLower(attr.Name.Local), attr.Value)
 			}
 		}
 		if elem.ID == "" {
@@ -557,6 +661,8 @@ func parseNodeElement(decoder *xml.Decoder, se xml.StartElement, scriptIndex *in
 				elem.VarName = attr.Value
 			case "output_var", "out_var":
 				elem.OutputVar = attr.Value
+			default:
+				applyRetryAttr(&elem.RetryPolicy, strings.ToLower(attr.Name.Local), attr.Value)
 			}
 		}
 		if elem.ID == "" {
@@ -637,6 +743,8 @@ func parseNodeElement(decoder *xml.Decoder, se xml.StartElement, scriptIndex *in
 				s.OutputVar = attr.Value
 			case "timeout":
 				s.Timeout = attr.Value
+			default:
+				applyRetryAttr(&s.RetryPolicy, strings.ToLower(attr.Name.Local), attr.Value)
 			}
 		}
 		if s.ID == "" {
@@ -688,6 +796,14 @@ func parseNodeElement(decoder *xml.Decoder, se xml.StartElement, scriptIndex *in
 				}
 			case "timeout":
 				s.Timeout = attr.Value
+			case "stage_store":
+				s.StageStore = attr.Value
+			case "stage_prefix":
+				s.StagePrefix = attr.Value
+			case "stage_format":
+				s.StageFormat = strings.ToLower(strings.TrimSpace(attr.Value))
+			default:
+				applyRetryAttr(&s.RetryPolicy, strings.ToLower(attr.Name.Local), attr.Value)
 			}
 		}
 		if s.ID == "" {
@@ -814,6 +930,7 @@ func parseNodeElement(decoder *xml.Decoder, se xml.StartElement, scriptIndex *in
 		}, nil
 	case "script":
 		lang, scriptID, filePath, varName, outputVar := "", "", "", "", ""
+		var retryPolicy RetryPolicy
 
 		for _, attr := range se.Attr {
 			attrName := strings.ToLower(attr.Name.Local)
@@ -828,6 +945,8 @@ func parseNodeElement(decoder *xml.Decoder, se xml.StartElement, scriptIndex *in
 				varName = attr.Value
 			case "output_var", "output_variable", "out_var":
 				outputVar = attr.Value
+			default:
+				applyRetryAttr(&retryPolicy, attrName, attr.Value)
 			}
 		}
 
@@ -847,12 +966,13 @@ func parseNodeElement(decoder *xml.Decoder, se xml.StartElement, scriptIndex *in
 			return &PipelineNode{
 				Kind: NodeScript,
 				Script: &ScriptItem{
-					ID:        scriptID,
-					Language:  lang,
-					FilePath:  filePath,
-					VarName:   varName,
-					OutputVar: outputVar,
-					Code:      strings.TrimSpace(stripCDATAWrapper(content)),
+					ID:          scriptID,
+					Language:    lang,
+					FilePath:    filePath,
+					VarName:     varName,
+					OutputVar:   outputVar,
+					Code:        strings.TrimSpace(stripCDATAWrapper(content)),
+					RetryPolicy: retryPolicy,
 				},
 			}, nil
 		}
@@ -1055,6 +1175,152 @@ func parseNodeElement(decoder *xml.Decoder, se xml.StartElement, scriptIndex *in
 			MaxIterations: maxIterations,
 			Children:      children,
 		}, nil
+
+	case "lock":
+		var elem LockElement
+		for _, attr := range se.Attr {
+			switch strings.ToLower(attr.Name.Local) {
+			case "id", "name":
+				elem.ID = attr.Value
+			case "db", "database":
+				elem.DBName = attr.Value
+			case "key":
+				elem.Key = attr.Value
+			case "timeout":
+				elem.Timeout = attr.Value
+			case "ttl":
+				elem.TTL = attr.Value
+			}
+		}
+		if elem.ID == "" {
+			elem.ID = fmt.Sprintf("lock_%d", *scriptIndex)
+			(*scriptIndex)++
+		}
+		children, err := parseChildrenUntil(decoder, "lock", scriptIndex)
+		if err != nil {
+			return nil, err
+		}
+		elem.Children = children
+		return &PipelineNode{
+			Kind:    NodeLock,
+			GroupID: elem.ID,
+			Lock:    &elem,
+		}, nil
+
+	case "hdfs":
+		elem := HDFSElement{Overwrite: true}
+		for _, attr := range se.Attr {
+			attrName := strings.ToLower(attr.Name.Local)
+			switch attrName {
+			case "id":
+				elem.ID = attr.Value
+			case "db", "database", "store":
+				elem.DBName = attr.Value
+			case "op", "operation":
+				elem.Op = strings.ToLower(strings.TrimSpace(attr.Value))
+			case "remote_path", "path":
+				elem.RemotePath = attr.Value
+			case "dest_path", "destination", "to":
+				elem.DestPath = attr.Value
+			case "local_path", "local_file", "file":
+				elem.LocalPath = attr.Value
+			case "overwrite":
+				if b, err := strconv.ParseBool(attr.Value); err == nil {
+					elem.Overwrite = b
+				}
+			case "recursive":
+				if b, err := strconv.ParseBool(attr.Value); err == nil {
+					elem.Recursive = b
+				}
+			case "output_var", "out_var", "output_variable":
+				elem.OutputVar = attr.Value
+			case "timeout":
+				elem.Timeout = attr.Value
+			default:
+				applyRetryAttr(&elem.RetryPolicy, attrName, attr.Value)
+			}
+		}
+		if elem.ID == "" {
+			elem.ID = fmt.Sprintf("hdfs_%d", *scriptIndex)
+			(*scriptIndex)++
+		}
+		var content string
+		_ = decoder.DecodeElement(&content, &se)
+		return &PipelineNode{Kind: NodeHDFS, HDFS: &elem}, nil
+
+	case "hadoop_job", "livy", "yarn_job":
+		elem := HadoopJobElement{Engine: "livy", Wait: true}
+		if elemName == "yarn_job" {
+			elem.Engine = "yarn"
+		}
+		for _, attr := range se.Attr {
+			attrName := strings.ToLower(attr.Name.Local)
+			switch attrName {
+			case "id":
+				elem.ID = attr.Value
+			case "engine", "mode":
+				elem.Engine = strings.ToLower(strings.TrimSpace(attr.Value))
+			case "url", "uri", "endpoint":
+				elem.URL = attr.Value
+			case "auth":
+				elem.Auth = strings.ToLower(strings.TrimSpace(attr.Value))
+			case "user", "username":
+				elem.User = attr.Value
+			case "password", "pass":
+				elem.Password = attr.Value
+			case "spn":
+				elem.SPN = attr.Value
+			case "keytab":
+				elem.Keytab = attr.Value
+			case "ccache":
+				elem.CCache = attr.Value
+			case "principal":
+				elem.Principal = attr.Value
+			case "realm":
+				elem.Realm = attr.Value
+			case "krb5_conf":
+				elem.Krb5Conf = attr.Value
+			case "tls_insecure_skip_verify":
+				if b, err := strconv.ParseBool(attr.Value); err == nil {
+					elem.TLSInsecure = b
+				}
+			case "file":
+				elem.File = attr.Value
+			case "class_name", "classname":
+				elem.ClassName = attr.Value
+			case "args":
+				elem.Args = attr.Value
+			case "conf":
+				elem.Conf = attr.Value
+			case "queue":
+				elem.Queue = attr.Value
+			case "name", "job_name":
+				elem.JobName = attr.Value
+			case "wait":
+				if b, err := strconv.ParseBool(attr.Value); err == nil {
+					elem.Wait = b
+				}
+			case "poll_interval":
+				elem.PollInterval = attr.Value
+			case "timeout":
+				elem.Timeout = attr.Value
+			case "output_var", "out_var":
+				elem.OutputVar = attr.Value
+			case "job_id_var", "app_id_var":
+				elem.JobIDVar = attr.Value
+			default:
+				applyRetryAttr(&elem.RetryPolicy, attrName, attr.Value)
+			}
+		}
+		if elem.ID == "" {
+			elem.ID = fmt.Sprintf("hadoop_job_%d", *scriptIndex)
+			(*scriptIndex)++
+		}
+		var content string
+		if err := decoder.DecodeElement(&content, &se); err == nil {
+			elem.Payload = strings.TrimSpace(stripCDATAWrapper(content))
+		}
+		return &PipelineNode{Kind: NodeHadoopJob, HadoopJob: &elem}, nil
 	}
 
 	return nil, nil

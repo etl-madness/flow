@@ -1,3 +1,44 @@
+# Release Notes - Flow Pipeline & ETL Engine (v1.4.8)
+
+## Overview
+
+Version **v1.4.8** delivers engine hardening, reliability, observability, and pure-Go Hadoop ecosystem support across SQL safety, parallel execution guardrails, Yaegi sandboxing, node-level retries, distributed locking, live progress streaming, per-run cancellation, built-in Prometheus & OpenTelemetry sinks, and HDFS/WebHDFS, Hive/Impala/SparkSQL/Trino, and YARN/Apache Livy integration. All additions are **100% backwards-compatible** with existing XML pipelines and Go API callers.
+
+### What's New in v1.4.8
+
+#### 1. SQL Safety, Identifier Quoting & AST Guardrails
+- **State-Machine SQL Lexer (`executor.go`)**: Replaced fragile `strings.Contains` checks in `isDMLQuery` and `executeSQLQuery` with `scanFirstSQLStatement` / `scanSQLStatement`, skipping `--` line comments, `/* ... */` block comments, string literals (`'...'`), and quoted identifiers (`"..."`, `[...]`, `` `...` ``) while tracking parenthesis depth and statement boundaries. `INSERT`/`UPDATE`/`DELETE` statements containing words like `'Customer returning item'` or `'Select option'` in string literals are no longer misrouted to `QueryContext`.
+- **Dialect-Aware Identifier Validation & Quoting (`tables.go`, `etl.go`)**: Exported `ValidateSQLTableRef(fieldName, raw string)` in `tables.go` and invoked it on `targetTable` at the start of `StreamETL`. Added dialect-aware `quoteIdent` and `quoteTableRef` in `etl.go` (`[...]` for MSSQL, `` `...` `` for MySQL/MariaDB, `"..."` for Postgres/Oracle/SQLite) so reserved-word or spaced column names (`order`, `group`, `user`, `first name`) insert cleanly across non-MSSQL drivers while continuing to pass unquoted columns to `mssql.CopyIn`.
+- **Parallel Transaction & Session Concurrency Guardrails (`validator.go`, `executor.go`)**: Updated `ValidateAST` to track active transaction/session databases and reject `<parallel>` blocks whose descendants share an active transaction or pinned session on the same database. Fixed `executeParallelNode` to propagate `workDir`, `optionsPath`, and sandbox settings to parallel worker executors.
+
+#### 2. Yaegi Sandboxing, Node Retries & Distributed Locking
+- **Confinement-Aware Yaegi Symbol Exports (`executor.go`, `workdir.go`)**: Added `Executor.SetSandboxMode(enabled bool)` (defaulting to enabled whenever `workDir != ""`) and `buildConfinementSymbols(workDir)` to strip `os/exec`, `syscall`, `unsafe`, `plugin`, and `runtime/debug` from embedded Go scripts and confine `os` file operations (`Open`, `OpenFile`, `ReadFile`, `WriteFile`, `Create`, `Remove`, `RemoveAll`, `Mkdir`, `MkdirAll`, `Stat`, `Lstat`, `Rename`) via `ResolveConfinedPath`.
+- **Node-Level Retries & Exponential Backoff (`config.go`, `http_client.go`, `observability.go`, `executor.go`, `xsd/pipeline.xsd`)**: Added `RetryPolicy` (`retries`, `retry_delay`, `retry_backoff="fixed|linear|exponential"`, `retry_max_delay`, `retry_on`) to `<sql>`, `<sql_bulk>`, `<http_client>`, `<script>`, `<kv>`, and `<kv_bulk>` nodes. Wired `runCollector.recordAttemptRetry` to emit `attempt.finished` / `attempt.started` events and populate `NodeResult.Attempts`, with ±20% jitter, context-aware waits, and fail-fast skipping for `ErrorClassCanceled`, `ErrorClassValidation`, and `ErrorClassConfiguration`.
+- **Distributed Pipeline & Resource Locking (`tables.go`, `registry.go`, `config.go`, `validator.go`, `executor.go`, `observability.go`, `xsd/pipeline.xsd`)**:
+  - Added `DefaultTableLocks = "flow_locks"` and `TableConfig.Locks` DDL across all 5 SQL dialects (`sqlite`, `postgres`, `sqlserver`, `mysql`, `oracle`).
+  - Added `Registry.AcquireLock(ctx, dbName, lockKey, ttl)` supporting Redis (`SET NX PX` + atomic Lua compare-and-delete), etcd (`concurrency.NewSession` + `concurrency.NewMutex`), Postgres (`pg_try_advisory_lock`), MSSQL (`sp_getapplock`), MySQL/MariaDB (`GET_LOCK`), and SQLite/Oracle transactional lease rows in `flow_locks`.
+  - Added the `<lock id="..." db="..." key="..." timeout="..." ttl="...">` container node with AST validation and execution support.
+
+#### 3. Live Progress Heartbeats, Run Cancellation & Prometheus/OTel Sinks
+- **Live Streaming Progress Events (`observability.go`, `etl.go`, `executor.go`)**: Added `EventNodeProgress` (`"node.progress"`) with `RowsPerSec` and `ElapsedMs` on `ExecutionEvent`, `ProgressInterval` / `ProgressCallback` on `ETLOptions`, and live progress emission in `StreamETL`, `executeSQLBulkNode`, and `executeKVBulkNode`.
+- **Per-Run Cancellation Registry (`executor.go`)**: Tracked active runs on `Executor` and exposed `CancelRun(runID string) bool` and `ActiveRunIDs() []string` so callers (such as `go-flowAPI` / `FlowUI`) can abort individual in-flight runs without canceling sibling runs.
+- **Built-In Prometheus & OpenTelemetry Sinks (`observability.go`, `go.mod`)**:
+  - Added zero-dependency `PrometheusSink` (`NewPrometheusSink()`), implementing both `EventSink` and `http.Handler` to expose `flow_runs_total`, `flow_node_duration_seconds`, `flow_rows_processed_total`, and `flow_active_nodes` (see [`docs/prometheus.md`](docs/prometheus.md)).
+  - Added `OTelTraceSink` (`NewOTelTraceSink(tracer)`), correlating `RunID` to a root span and `ExecutionID` / `ParentExecutionID` to child spans with `status`, `error_class`, `rows_read`, `rows_written`, and `rows_affected` attributes.
+
+#### 4. Pure-Go Hadoop Ecosystem Support (`CGO_ENABLED=0`)
+- **Shared Kerberos & SPNEGO Auth (`krb5_client.go`)**: Added `Krb5AuthOptions`, `NewKerberosClient` (keytab, `KRB5CCNAME` ccache, or password), and `NewSPNEGOHTTPClient` reusing `gokrb5/v8` across HDFS RPC, WebHDFS/Knox, HiveServer2, and YARN/Livy.
+- **HDFS & WebHDFS / Apache Knox Storage (`hdfs.go`, `registry.go`, `config.go`, `validator.go`, `executor.go`, `xsd/pipeline.xsd`)**:
+  - Added `HDFSStore` supporting both native HDFS RPC (`driver="hdfs"`, HA NameNodes, Kerberos SASL via `github.com/colinmarc/hdfs/v2`) and streaming WebHDFS / HttpFS / Knox (`driver="webhdfs"`, `"swebhdfs"`, `"httpfs"` with `307` redirect handling, `io.Pipe` uploads, and Basic/SPNEGO auth).
+  - Added the `<hdfs>` pipeline node (`list`, `stat`, `mkdir`, `get`, `put`, `move`, `delete`) with strict `workDir` confinement on local paths and retry support.
+- **SQL-on-Hadoop Drivers & HDFS-Staged Bulk Loading (`hive_driver.go`, `registry.go`, `etl.go`, `config.go`, `executor.go`, `xsd/pipeline.xsd`)**:
+  - Added pure-Go HiveServer2 `database/sql` drivers (`driver="hive"`, `"hive2"`, `"impala"`, `"sparksql"` via `github.com/beltran/gohive`) and **Trino** (`driver="trino"` via `github.com/trinodb/trino-go-client/trino`), plus a `"hadoop"` / `"warehouse"` connection pool workload preset.
+  - Added `stage_store`, `stage_prefix`, and `stage_format` (`tsv`/`csv`) on `<sql_bulk>` / `ETLOptions` so `StreamETL` streams rows directly to HDFS in constant memory and executes `LOAD DATA INPATH` into Hive/Impala tables.
+- **YARN & Apache Livy Job Submission (`hadoop_job.go`, `config.go`, `validator.go`, `executor.go`, `xsd/pipeline.xsd`)**:
+  - Added `<hadoop_job>` (and aliases `<livy>`, `<yarn_job>`) for submitting and polling Apache Livy Spark batches and YARN ResourceManager applications with Basic/SPNEGO auth and automatic remote job cancellation (`DELETE /batches/{id}` or YARN `KILLED`) on run cancellation or timeout (see [`docs/hadoop.md`](docs/hadoop.md)).
+
+---
+
 # Release Notes - Flow Pipeline & ETL Engine (v1.4.7)
 
 ## Overview

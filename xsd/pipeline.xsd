@@ -339,6 +339,23 @@
                     <xs:documentation>Evaluates path queries against YAML files or variable sources.</xs:documentation>
                 </xs:annotation>
             </xs:element>
+            <xs:element name="hdfs" type="HDFSType">
+                <xs:annotation>
+                    <xs:documentation>Executes HDFS or WebHDFS filesystem operations (list, get, put, mkdir, delete, move, stat).</xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="hadoop_job" type="HadoopJobType">
+                <xs:annotation>
+                    <xs:documentation>Submits and monitors an Apache Livy or YARN ResourceManager job.</xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="livy" type="HadoopJobType" />
+            <xs:element name="yarn_job" type="HadoopJobType" />
+            <xs:element name="lock" type="LockType">
+                <xs:annotation>
+                    <xs:documentation>Acquires a distributed mutual-exclusion lock before executing child steps.</xs:documentation>
+                </xs:annotation>
+            </xs:element>
             <xs:element name="assert" type="AssertType">
                 <xs:annotation>
                     <xs:documentation>Validates pipeline conditions and controls flow continuation,
@@ -347,6 +364,35 @@
             </xs:element>
         </xs:choice>
     </xs:complexType>
+
+    <!-- RETRY POLICY ATTRIBUTES -->
+    <xs:attributeGroup name="RetryAttributes">
+        <xs:attribute name="retries" type="xs:nonNegativeInteger" use="optional" default="0">
+            <xs:annotation>
+                <xs:documentation>Maximum number of retry attempts on transient failure.</xs:documentation>
+            </xs:annotation>
+        </xs:attribute>
+        <xs:attribute name="retry_delay" type="xs:string" use="optional" default="500ms">
+            <xs:annotation>
+                <xs:documentation>Base delay between retry attempts (e.g. 500ms, 2s).</xs:documentation>
+            </xs:annotation>
+        </xs:attribute>
+        <xs:attribute name="retry_backoff" type="xs:string" use="optional" default="exponential">
+            <xs:annotation>
+                <xs:documentation>Backoff strategy: fixed, linear, or exponential.</xs:documentation>
+            </xs:annotation>
+        </xs:attribute>
+        <xs:attribute name="retry_max_delay" type="xs:string" use="optional">
+            <xs:annotation>
+                <xs:documentation>Maximum delay cap between retries (e.g. 30s).</xs:documentation>
+            </xs:annotation>
+        </xs:attribute>
+        <xs:attribute name="retry_on" type="xs:string" use="optional" default="database,http,filesystem">
+            <xs:annotation>
+                <xs:documentation>Comma-separated error classes eligible for retry.</xs:documentation>
+            </xs:annotation>
+        </xs:attribute>
+    </xs:attributeGroup>
 
     <!-- KEY-VALUE SINGLE NODE -->
     <xs:complexType name="KVType">
@@ -435,6 +481,7 @@
                         <xs:documentation>Description of the KV step.</xs:documentation>
                     </xs:annotation>
                 </xs:attribute>
+                <xs:attributeGroup ref="RetryAttributes" />
             </xs:extension>
         </xs:simpleContent>
     </xs:complexType>
@@ -528,6 +575,7 @@
                         <xs:documentation>Description of the KV bulk streaming step.</xs:documentation>
                     </xs:annotation>
                 </xs:attribute>
+                <xs:attributeGroup ref="RetryAttributes" />
             </xs:extension>
         </xs:simpleContent>
     </xs:complexType>
@@ -698,6 +746,7 @@
                         <xs:documentation>Description of script action.</xs:documentation>
                     </xs:annotation>
                 </xs:attribute>
+                <xs:attributeGroup ref="RetryAttributes" />
             </xs:extension>
         </xs:simpleContent>
     </xs:complexType>
@@ -922,6 +971,7 @@
                         <xs:documentation>Description of the HTTP request step.</xs:documentation>
                     </xs:annotation>
                 </xs:attribute>
+                <xs:attributeGroup ref="RetryAttributes" />
             </xs:extension>
         </xs:simpleContent>
     </xs:complexType>
@@ -1863,6 +1913,7 @@
                         <xs:documentation>Description of SQL step.</xs:documentation>
                     </xs:annotation>
                 </xs:attribute>
+                <xs:attributeGroup ref="RetryAttributes" />
             </xs:extension>
         </xs:simpleContent>
     </xs:complexType>
@@ -1964,11 +2015,106 @@
                         <xs:documentation>Bulk copy operation timeout duration (e.g. 10m, 1h).</xs:documentation>
                     </xs:annotation>
                 </xs:attribute>
+                <xs:attribute name="stage_store" type="xs:string" use="optional" />
+                <xs:attribute name="stage_prefix" type="xs:string" use="optional" />
+                <xs:attribute name="stage_format" type="xs:string" use="optional" />
+                <!-- end stage attrs -->
                 <xs:attribute name="description" type="xs:string" use="optional">
                     <xs:annotation>
                         <xs:documentation>Description of bulk SQL copy step.</xs:documentation>
                     </xs:annotation>
                 </xs:attribute>
+                <xs:attributeGroup ref="RetryAttributes" />
+            </xs:extension>
+        </xs:simpleContent>
+    </xs:complexType>
+
+    <!-- DISTRIBUTED LOCK NODE -->
+    <xs:complexType name="LockType">
+        <xs:annotation>
+            <xs:documentation>Executes child steps while holding a distributed lock on a registered database, Redis, or etcd store.</xs:documentation>
+        </xs:annotation>
+        <xs:complexContent>
+            <xs:extension base="PipelineNodesType">
+                <xs:attribute name="id" type="xs:string" use="optional" />
+                <xs:attribute name="name" type="xs:string" use="optional" />
+                <xs:attribute name="db" type="xs:string" use="required" />
+                <xs:attribute name="database" type="xs:string" use="optional" />
+                <xs:attribute name="key" type="xs:string" use="required" />
+                <xs:attribute name="timeout" type="xs:string" use="optional" />
+                <xs:attribute name="ttl" type="xs:string" use="optional" default="30s" />
+                <xs:attribute name="description" type="xs:string" use="optional" />
+            </xs:extension>
+        </xs:complexContent>
+    </xs:complexType>
+
+    <!-- HDFS / WEBHDFS NODE -->
+    <xs:complexType name="HDFSType">
+        <xs:simpleContent>
+            <xs:extension base="xs:string">
+                <xs:attribute name="id" type="xs:string" use="optional" />
+                <xs:attribute name="db" type="xs:string" use="required" />
+                <xs:attribute name="database" type="xs:string" use="optional" />
+                <xs:attribute name="store" type="xs:string" use="optional" />
+                <xs:attribute name="op" type="xs:string" use="required" />
+                <xs:attribute name="operation" type="xs:string" use="optional" />
+                <xs:attribute name="remote_path" type="xs:string" use="optional" />
+                <xs:attribute name="path" type="xs:string" use="optional" />
+                <xs:attribute name="dest_path" type="xs:string" use="optional" />
+                <xs:attribute name="destination" type="xs:string" use="optional" />
+                <xs:attribute name="to" type="xs:string" use="optional" />
+                <xs:attribute name="local_path" type="xs:string" use="optional" />
+                <xs:attribute name="local_file" type="xs:string" use="optional" />
+                <xs:attribute name="file" type="xs:string" use="optional" />
+                <xs:attribute name="overwrite" type="xs:boolean" use="optional" default="true" />
+                <xs:attribute name="recursive" type="xs:boolean" use="optional" default="false" />
+                <xs:attribute name="output_var" type="xs:string" use="optional" />
+                <xs:attribute name="out_var" type="xs:string" use="optional" />
+                <xs:attribute name="timeout" type="xs:string" use="optional" />
+                <xs:attribute name="description" type="xs:string" use="optional" />
+                <xs:attributeGroup ref="RetryAttributes" />
+            </xs:extension>
+        </xs:simpleContent>
+    </xs:complexType>
+
+    <!-- HADOOP JOB (LIVY / YARN) NODE -->
+    <xs:complexType name="HadoopJobType">
+        <xs:simpleContent>
+            <xs:extension base="xs:string">
+                <xs:attribute name="id" type="xs:string" use="optional" />
+                <xs:attribute name="engine" type="xs:string" use="optional" default="livy" />
+                <xs:attribute name="mode" type="xs:string" use="optional" />
+                <xs:attribute name="url" type="xs:string" use="required" />
+                <xs:attribute name="uri" type="xs:string" use="optional" />
+                <xs:attribute name="endpoint" type="xs:string" use="optional" />
+                <xs:attribute name="auth" type="xs:string" use="optional" />
+                <xs:attribute name="user" type="xs:string" use="optional" />
+                <xs:attribute name="username" type="xs:string" use="optional" />
+                <xs:attribute name="password" type="xs:string" use="optional" />
+                <xs:attribute name="pass" type="xs:string" use="optional" />
+                <xs:attribute name="spn" type="xs:string" use="optional" />
+                <xs:attribute name="keytab" type="xs:string" use="optional" />
+                <xs:attribute name="ccache" type="xs:string" use="optional" />
+                <xs:attribute name="principal" type="xs:string" use="optional" />
+                <xs:attribute name="realm" type="xs:string" use="optional" />
+                <xs:attribute name="krb5_conf" type="xs:string" use="optional" />
+                <xs:attribute name="tls_insecure_skip_verify" type="xs:boolean" use="optional" />
+                <xs:attribute name="file" type="xs:string" use="optional" />
+                <xs:attribute name="class_name" type="xs:string" use="optional" />
+                <xs:attribute name="args" type="xs:string" use="optional" />
+                <xs:attribute name="conf" type="xs:string" use="optional" />
+                <xs:attribute name="queue" type="xs:string" use="optional" />
+                <xs:attribute name="name" type="xs:string" use="optional" />
+                <xs:attribute name="job_name" type="xs:string" use="optional" />
+                <xs:attribute name="wait" type="xs:boolean" use="optional" default="true" />
+                <xs:attribute name="poll_interval" type="xs:string" use="optional" default="3s" />
+                <xs:attribute name="timeout" type="xs:string" use="optional" default="30m" />
+                <xs:attribute name="output_var" type="xs:string" use="optional" />
+                <xs:attribute name="out_var" type="xs:string" use="optional" />
+                <xs:attribute name="job_id_var" type="xs:string" use="optional" />
+                <xs:attribute name="app_id_var" type="xs:string" use="optional" />
+                <xs:attribute name="description" type="xs:string" use="optional" />
+                <xs:attributeGroup ref="RetryAttributes" />
             </xs:extension>
         </xs:simpleContent>
     </xs:complexType>

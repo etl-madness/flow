@@ -3,6 +3,7 @@ package flow
 import (
 	"fmt"
 	"strings"
+	"time"
 )
 
 // ValidateAST verifies script IDs, database names, and structural rules across preflight and flow ASTs.
@@ -15,8 +16,76 @@ func ValidateAST(preflightNodes []PipelineNode, flowNodes []PipelineNode, regist
 		definedDBs[db.Name] = true
 	}
 
-	var inspect func(nodes []PipelineNode)
-	inspect = func(nodes []PipelineNode) {
+	clonePinned := func(src map[string]bool) map[string]bool {
+		dst := make(map[string]bool, len(src)+1)
+		for k, v := range src {
+			dst[k] = v
+		}
+		return dst
+	}
+
+	var checkParallelPinnedDBs func(nodes []PipelineNode, activePinnedDBs map[string]bool, reported map[string]bool)
+	checkParallelPinnedDBs = func(nodes []PipelineNode, activePinnedDBs map[string]bool, reported map[string]bool) {
+		checkDB := func(dbName string) {
+			if dbName != "" && activePinnedDBs[dbName] && !reported[dbName] {
+				reported[dbName] = true
+				errs = append(errs, fmt.Sprintf("parallel block cannot share active transaction or session on database '%s'", dbName))
+			}
+		}
+		for _, n := range nodes {
+			switch n.Kind {
+			case NodeSQL:
+				if n.SQL != nil {
+					checkDB(n.SQL.DBName)
+				}
+			case NodeSQLBulk:
+				if n.SQLBulk != nil {
+					checkDB(n.SQLBulk.DBName)
+					targetDB := n.SQLBulk.TargetDB
+					if targetDB == "" {
+						targetDB = n.SQLBulk.DBName
+					}
+					checkDB(targetDB)
+				}
+			case NodeKVBulk:
+				if n.KVBulk != nil {
+					checkDB(n.KVBulk.DBName)
+					checkDB(n.KVBulk.TargetDB)
+				}
+			case NodeForEach:
+				if n.ForEachScript != nil {
+					checkDB(n.ForEachScript.DBName)
+				}
+				checkParallelPinnedDBs(n.Children, activePinnedDBs, reported)
+			case NodeExcelWrite:
+				if n.ExcelWrite != nil {
+					checkDB(n.ExcelWrite.DBName)
+				}
+			case NodeGroup:
+				if n.Transaction || n.Session {
+					checkDB(n.DBName)
+				}
+				checkParallelPinnedDBs(n.Children, activePinnedDBs, reported)
+			case NodeParallel, NodeWhile:
+				checkParallelPinnedDBs(n.Children, activePinnedDBs, reported)
+			case NodeIf:
+				checkParallelPinnedDBs(n.Children, activePinnedDBs, reported)
+				checkParallelPinnedDBs(n.ElseNodes, activePinnedDBs, reported)
+			case NodeAssert:
+				if n.Assert != nil {
+					checkParallelPinnedDBs(n.Assert.FailureNodes, activePinnedDBs, reported)
+				}
+			case NodeLock:
+				if n.Lock != nil {
+					checkDB(n.Lock.DBName)
+					checkParallelPinnedDBs(n.Lock.Children, activePinnedDBs, reported)
+				}
+			}
+		}
+	}
+
+	var inspect func(nodes []PipelineNode, activePinnedDBs map[string]bool)
+	inspect = func(nodes []PipelineNode, activePinnedDBs map[string]bool) {
 		for _, node := range nodes {
 			switch node.Kind {
 			case NodeKV:
@@ -72,7 +141,7 @@ func ValidateAST(preflightNodes []PipelineNode, flowNodes []PipelineNode, regist
 						errs = append(errs, fmt.Sprintf("assert node '%s' is missing required 'var' attribute", a.ID))
 					}
 					if len(a.FailureNodes) > 0 {
-						inspect(a.FailureNodes)
+						inspect(a.FailureNodes, activePinnedDBs)
 					}
 				}
 			case NodeSQL:
@@ -144,7 +213,10 @@ func ValidateAST(preflightNodes []PipelineNode, flowNodes []PipelineNode, regist
 				if len(node.Children) == 0 {
 					errs = append(errs, "parallel block contains no child scripts")
 				}
-				inspect(node.Children)
+				if len(activePinnedDBs) > 0 {
+					checkParallelPinnedDBs(node.Children, activePinnedDBs, make(map[string]bool))
+				}
+				inspect(node.Children, activePinnedDBs)
 
 			case NodeIf:
 				if node.IfVar == "" {
@@ -153,8 +225,8 @@ func ValidateAST(preflightNodes []PipelineNode, flowNodes []PipelineNode, regist
 				if len(node.Children) == 0 && len(node.ElseNodes) == 0 {
 					errs = append(errs, "<if> block contains neither <then> nor <else> child nodes")
 				}
-				inspect(node.Children)
-				inspect(node.ElseNodes)
+				inspect(node.Children, activePinnedDBs)
+				inspect(node.ElseNodes, activePinnedDBs)
 
 			case NodeForEach:
 				if node.ForEachScript != nil && node.ForEachScript.DBName != "" {
@@ -162,7 +234,7 @@ func ValidateAST(preflightNodes []PipelineNode, flowNodes []PipelineNode, regist
 						errs = append(errs, fmt.Sprintf("foreach '%s' driver query references unregistered database '%s'", node.GroupID, node.ForEachScript.DBName))
 					}
 				}
-				inspect(node.Children)
+				inspect(node.Children, activePinnedDBs)
 
 			case NodeWhile:
 				if node.IfVar == "" {
@@ -171,7 +243,7 @@ func ValidateAST(preflightNodes []PipelineNode, flowNodes []PipelineNode, regist
 				if len(node.Children) == 0 {
 					errs = append(errs, fmt.Sprintf("<while> loop '%s' contains no child nodes", node.GroupID))
 				}
-				inspect(node.Children)
+				inspect(node.Children, activePinnedDBs)
 
 			case NodeFileSave:
 				f := node.FileSave
@@ -329,14 +401,110 @@ func ValidateAST(preflightNodes []PipelineNode, flowNodes []PipelineNode, regist
 						errs = append(errs, fmt.Sprintf("session group references unregistered database '%s'", node.DBName))
 					}
 				}
-				inspect(node.Children)
+				nextPinned := activePinnedDBs
+				if (node.Transaction || node.Session) && node.DBName != "" {
+					nextPinned = clonePinned(activePinnedDBs)
+					nextPinned[node.DBName] = true
+				}
+				inspect(node.Children, nextPinned)
+
+			case NodeLock:
+				l := node.Lock
+				if l != nil {
+					if l.ID != "" {
+						if knownIDs[l.ID] {
+							errs = append(errs, fmt.Sprintf("duplicate ID found: '%s'", l.ID))
+						}
+						knownIDs[l.ID] = true
+					}
+					if l.DBName == "" {
+						errs = append(errs, fmt.Sprintf("lock node '%s' is missing required 'db' attribute", l.ID))
+					} else if !definedDBs[l.DBName] {
+						errs = append(errs, fmt.Sprintf("lock node '%s' references unregistered database '%s'", l.ID, l.DBName))
+					}
+					if strings.TrimSpace(l.Key) == "" {
+						errs = append(errs, fmt.Sprintf("lock node '%s' is missing required 'key' attribute", l.ID))
+					}
+					if l.Timeout != "" {
+						if d, err := time.ParseDuration(l.Timeout); err != nil || d < 0 {
+							errs = append(errs, fmt.Sprintf("lock node '%s' has invalid timeout '%s'", l.ID, l.Timeout))
+						}
+					}
+					if l.TTL != "" {
+						if d, err := time.ParseDuration(l.TTL); err != nil || d <= 0 {
+							errs = append(errs, fmt.Sprintf("lock node '%s' has invalid ttl '%s'", l.ID, l.TTL))
+						}
+					}
+					if len(l.Children) == 0 {
+						errs = append(errs, fmt.Sprintf("lock node '%s' contains no child nodes", l.ID))
+					}
+					inspect(l.Children, activePinnedDBs)
+				}
+
+			case NodeHDFS:
+				h := node.HDFS
+				if h != nil {
+					if h.ID != "" {
+						if knownIDs[h.ID] {
+							errs = append(errs, fmt.Sprintf("duplicate ID found: '%s'", h.ID))
+						}
+						knownIDs[h.ID] = true
+					}
+					if h.DBName == "" {
+						errs = append(errs, fmt.Sprintf("hdfs node '%s' is missing required 'db' attribute", h.ID))
+					} else if !definedDBs[h.DBName] {
+						errs = append(errs, fmt.Sprintf("hdfs node '%s' references unregistered database '%s'", h.ID, h.DBName))
+					}
+					switch h.Op {
+					case "list", "stat", "mkdir", "delete", "rm":
+						if strings.TrimSpace(h.RemotePath) == "" {
+							errs = append(errs, fmt.Sprintf("hdfs node '%s' op '%s' requires 'remote_path'", h.ID, h.Op))
+						}
+					case "get", "download", "put", "upload":
+						if strings.TrimSpace(h.RemotePath) == "" || strings.TrimSpace(h.LocalPath) == "" {
+							errs = append(errs, fmt.Sprintf("hdfs node '%s' op '%s' requires both 'remote_path' and 'local_path'", h.ID, h.Op))
+						}
+					case "move", "rename", "mv":
+						if strings.TrimSpace(h.RemotePath) == "" || strings.TrimSpace(h.DestPath) == "" {
+							errs = append(errs, fmt.Sprintf("hdfs node '%s' op '%s' requires both 'remote_path' and 'dest_path'", h.ID, h.Op))
+						}
+					default:
+						errs = append(errs, fmt.Sprintf("hdfs node '%s' has unsupported op '%s'", h.ID, h.Op))
+					}
+				}
+
+			case NodeHadoopJob:
+				hj := node.HadoopJob
+				if hj != nil {
+					if hj.ID != "" {
+						if knownIDs[hj.ID] {
+							errs = append(errs, fmt.Sprintf("duplicate ID found: '%s'", hj.ID))
+						}
+						knownIDs[hj.ID] = true
+					}
+					if strings.TrimSpace(hj.URL) == "" {
+						errs = append(errs, fmt.Sprintf("hadoop_job node '%s' is missing required 'url' attribute", hj.ID))
+					}
+					switch hj.Engine {
+					case "livy", "":
+						if strings.TrimSpace(hj.File) == "" && strings.TrimSpace(hj.Payload) == "" {
+							errs = append(errs, fmt.Sprintf("hadoop_job '%s' (livy) requires 'file' attribute or inline JSON payload", hj.ID))
+						}
+					case "yarn":
+						if strings.TrimSpace(hj.Payload) == "" {
+							errs = append(errs, fmt.Sprintf("hadoop_job '%s' (yarn) requires inline JSON application submission payload", hj.ID))
+						}
+					default:
+						errs = append(errs, fmt.Sprintf("hadoop_job '%s' has unsupported engine '%s' (expected 'livy' or 'yarn')", hj.ID, hj.Engine))
+					}
+				}
 			}
 		}
 	}
 
 	// Inspect both preflight and flow node trees
-	inspect(preflightNodes)
-	inspect(flowNodes)
+	inspect(preflightNodes, nil)
+	inspect(flowNodes, nil)
 
 	if len(errs) > 0 {
 		return fmt.Errorf("XML semantic validation failed:\n - %s", strings.Join(errs, "\n - "))
