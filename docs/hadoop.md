@@ -55,9 +55,9 @@ All `local_path` values are strictly confined inside `Executor.SetWorkDir(...)` 
       overwrite="true"
       retries="3"
       retry_delay="2s"
-      output_var="uploaded_bytes" />
+      output_variable="uploaded_bytes" />
 
-<hdfs id="list_stage" db="hdfs_web" op="list" remote_path="/staging/2026-12-03" output_var="stage_files_json" />
+<hdfs id="list_stage" db="hdfs_web" op="list" remote_path="/staging/2026-12-03" output_variable="stage_files_json" />
 
 <hdfs id="download_out" db="hdfs_web" op="get" remote_path="/output/report.csv" local_path="reports/report.csv" />
 ```
@@ -76,7 +76,7 @@ Direct row-by-row `INSERT INTO` statements against Hive/Impala are slow and crea
           stage_store="hdfs_web"
           stage_prefix="/tmp/flow_stage"
           stage_format="tsv"
-          output_var="rows_loaded">
+          output_variable="rows_loaded">
     SELECT order_id, customer_id, amount, created_at
     FROM dbo.orders
     WHERE order_date = '{{RunDate}}'
@@ -104,7 +104,7 @@ Direct row-by-row `INSERT INTO` statements against Hive/Impala are slow and crea
             poll_interval="5s"
             timeout="45m"
             job_id_var="livy_batch_id"
-            output_var="livy_status" />
+            output_variable="livy_status" />
 ```
 
 ### YARN ResourceManager Submission (`engine="yarn"` or `<yarn_job>`)
@@ -117,7 +117,7 @@ Direct row-by-row `INSERT INTO` statements against Hive/Impala are slow and crea
           wait="true"
           poll_interval="5s"
           job_id_var="yarn_app_id"
-          output_var="yarn_status">
+          output_variable="yarn_status">
     <![CDATA[
     {
       "application-type": "MAPREDUCE",

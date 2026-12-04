@@ -6,10 +6,10 @@ The `<hadoop_job>` node submits, monitors, and manages batch workloads on Hadoop
 
 ## Supported Engines
 
-| Engine | XML Tag / Alias | Target REST API | Best For |
-| :--- | :--- | :--- | :--- |
-| **`livy`** *(default)* | `<hadoop_job engine="livy">` or `<livy>` | Apache Livy (`/batches`) | Submitting **Apache Spark** `.jar` (Scala/Java) or `.py` (PySpark) batch jobs with clean structured attributes (`file`, `class_name`, `args`, `conf`). |
-| **`yarn`** | `<hadoop_job engine="yarn">` or `<yarn_job>` | YARN ResourceManager (`/ws/v1/cluster/apps`) | Submitting MapReduce, custom ApplicationMasters, or arbitrary YARN container specs directly to the ResourceManager (see [`docs/yarn_job.md`](yarn_job.md)). |
+  Engine   XML Tag / Alias   Target REST API   Best For
+  :---   :---   :---   :---
+  **`livy`** *(default)*   `<hadoop_job engine="livy">` or `<livy>`   Apache Livy (`/batches`)   Submitting **Apache Spark** `.jar` (Scala/Java) or `.py` (PySpark) batch jobs with clean structured attributes (`file`, `class_name`, `args`, `conf`).
+  **`yarn`**   `<hadoop_job engine="yarn">` or `<yarn_job>`   YARN ResourceManager (`/ws/v1/cluster/apps`)   Submitting MapReduce, custom ApplicationMasters, or arbitrary YARN container specs directly to the ResourceManager (see [`docs/yarn_job.md`](yarn_job.md)).
 
 ---
 
@@ -30,29 +30,29 @@ The `<hadoop_job>` node submits, monitors, and manages batch workloads on Hadoop
 
 ## Attribute Reference
 
-| Attribute | Alias(es) | Required | Default | Description |
-| :--- | :--- | :---: | :---: | :--- |
-| `id` | — | No | Auto-generated | Unique step identifier. |
-| `engine` | `mode` | No | `livy` | Execution engine: `livy` or `yarn`. |
-| `url` | `uri`, `endpoint` | **Yes** | — | Base Livy server URL (e.g., `https://livy.corp:8998`) or YARN RM URL (`http://rm.corp:8088`). Supports `{{VarName}}`. |
-| `file` | — | Livy *(unless inline JSON)* | — | Path to the Spark `.jar` or `.py` file (e.g., `hdfs:///apps/spark/etl.jar`). |
-| `class_name` | `classname` | No | — | *(Livy)* Main class name for Scala/Java `.jar` jobs (e.g., `com.acme.DailyETL`). |
-| `args` | — | No | — | *(Livy)* Command-line arguments as a JSON array (`["2026-12-03","prod"]`) or comma-separated list (`2026-12-03,prod`). |
-| `conf` | — | No | — | *(Livy)* JSON object of Spark configuration properties (e.g., `{"spark.executor.memory":"4g"}`). |
-| `queue` | — | No | — | YARN scheduler queue name. |
-| `job_name` | `name` | No | — | Batch or YARN application display name. |
-| `wait` | — | No | `true` | Wait for job completion (`true`) or return immediately after submission (`false`). |
-| `poll_interval` | — | No | `3s` | Polling frequency while `wait="true"`. |
-| `timeout` | — | No | `30m` | Overall deadline before canceling/killing the remote job. |
-| `job_id_var` | `app_id_var` | No | — | Variable receiving the Livy batch ID or YARN `application-id`. |
-| `output_var` | `out_var` | No | — | Variable receiving the final status JSON response. |
-| `auth` | — | No | `none` | Authentication mode: `none`, `basic`, or `kerberos` / `spnego`. |
-| `user` / `password` | `username` / `pass` | No | — | Credentials for `basic` auth (or Kerberos password login). |
-| `spn` | — | No | — | SPNEGO Service Principal Name (e.g., `HTTP/livy.corp.local`). |
-| `keytab` / `ccache` | — | No | `KRB5_KTNAME` / `KRB5CCNAME` | Kerberos keytab or credential cache path (`FILE:` prefix stripped automatically). |
-| `principal` / `realm` / `krb5_conf` | — | No | Env / `/etc/krb5.conf` | Kerberos principal, realm, and `krb5.conf` path. |
-| `tls_insecure_skip_verify` | — | No | `false` | Skip TLS certificate verification for self-signed endpoints. |
-| `retries` / `retry_*` | — | No | `0` | Node-level retry policy (`retries`, `retry_delay`, `retry_backoff`, `retry_max_delay`, `retry_on`). |
+  Attribute   Alias(es)   Required   Default   Description
+  :---   :---   :---:   :---:   :---
+  `id`   —   No   Auto-generated   Unique step identifier.
+  `engine`   `mode`   No   `livy`   Execution engine: `livy` or `yarn`.
+  `url`   `uri`, `endpoint`   **Yes**   —   Base Livy server URL (e.g., `https://livy.corp:8998`) or YARN RM URL (`http://rm.corp:8088`). Supports `{{VarName}}`.
+  `file`   —   Livy *(unless inline JSON)*   —   Path to the Spark `.jar` or `.py` file (e.g., `hdfs:///apps/spark/etl.jar`).
+  `class_name`   `classname`   No   —   *(Livy)* Main class name for Scala/Java `.jar` jobs (e.g., `com.acme.DailyETL`).
+  `args`   —   No   —   *(Livy)* Command-line arguments as a JSON array (`["2026-12-03","prod"]`) or comma-separated list (`2026-12-03,prod`).
+  `conf`   —   No   —   *(Livy)* JSON object of Spark configuration properties (e.g., `{"spark.executor.memory":"4g"}`).
+  `queue`   —   No   —   YARN scheduler queue name.
+  `job_name`   `name`   No   —   Batch or YARN application display name.
+  `wait`   —   No   `true`   Wait for job completion (`true`) or return immediately after submission (`false`).
+  `poll_interval`   —   No   `3s`   Polling frequency while `wait="true"`.
+  `timeout`   —   No   `30m`   Overall deadline before canceling/killing the remote job.
+  `job_id_var`   `app_id_var`   No   —   Variable receiving the Livy batch ID or YARN `application-id`.
+  `output_variable`   —   No   —   Variable receiving the final status JSON response.
+  `auth`   —   No   `none`   Authentication mode: `none`, `basic`, or `kerberos` / `spnego`.
+  `user` / `password`   `username` / `pass`   No   —   Credentials for `basic` auth (or Kerberos password login).
+  `spn`   —   No   —   SPNEGO Service Principal Name (e.g., `HTTP/livy.corp.local`).
+  `keytab` / `ccache`   —   No   `KRB5_KTNAME` / `KRB5CCNAME`   Kerberos keytab or credential cache path (`FILE:` prefix stripped automatically).
+  `principal` / `realm` / `krb5_conf`   —   No   Env / `/etc/krb5.conf`   Kerberos principal, realm, and `krb5.conf` path.
+  `tls_insecure_skip_verify`   —   No   `false`   Skip TLS certificate verification for self-signed endpoints.
+  `retries` / `retry_*`   —   No   `0`   Node-level retry policy (`retries`, `retry_delay`, `retry_backoff`, `retry_max_delay`, `retry_on`).
 
 ---
 
@@ -86,7 +86,7 @@ Submits a compiled Spark JAR on HDFS using structured XML attributes, waits for 
                     retries="2"
                     retry_delay="10s"
                     job_id_var="LIVY_BATCH_ID"
-                    output_var="LIVY_RESULT" />
+                    output_variable="LIVY_RESULT" />
     </flow>
 </pipeline>
 ```
@@ -113,7 +113,7 @@ Submits a PySpark script over HTTPS with SPNEGO/Kerberos keytab authentication a
       poll_interval="5s"
       timeout="1h"
       job_id_var="PYSPARK_BATCH_ID"
-      output_var="PYSPARK_RESULT" />
+      output_variable="PYSPARK_RESULT" />
 ```
 
 ---
@@ -132,7 +132,7 @@ When you need full Livy `/batches` fields (such as `jars`, `pyFiles`, `archives`
             poll_interval="5s"
             timeout="1h"
             job_id_var="BATCH_ID"
-            output_var="BATCH_STATE_JSON">
+            output_variable="BATCH_STATE_JSON">
     <![CDATA[
     {
       "file": "hdfs:///apps/pyspark/enrich_sales.py",
@@ -171,7 +171,7 @@ Submits a YARN application directly to the ResourceManager REST API (see [`docs/
             poll_interval="5s"
             timeout="30m"
             job_id_var="YARN_APP_ID"
-            output_var="YARN_STATUS">
+            output_variable="YARN_STATUS">
     <![CDATA[
     {
       "application-type": "MAPREDUCE",
@@ -213,7 +213,7 @@ Submits a YARN application directly to the ResourceManager REST API (see [`docs/
                   stage_store="hdfs_stage"
                   stage_prefix="/tmp/flow_stage"
                   stage_format="tsv"
-                  output_var="INGESTED_ROWS">
+                  output_variable="INGESTED_ROWS">
             SELECT order_id, customer_id, amount, order_date
             FROM public.orders
             WHERE order_date = '{{RUN_DATE}}'
@@ -232,7 +232,7 @@ Submits a YARN application directly to the ResourceManager REST API (see [`docs/
                     job_id_var="SPARK_BATCH_ID" />
 
         <!-- 3. Verify curated row count via Trino -->
-        <sql id="verify_mart" db="trino_dw" output_var="MART_COUNT">
+        <sql id="verify_mart" db="trino_dw" output_variable="MART_COUNT">
             SELECT COUNT(*) FROM marts.customer_daily_summary WHERE summary_date = DATE '{{RUN_DATE}}'
         </sql>
     </flow>

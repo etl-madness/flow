@@ -30,7 +30,7 @@ func TestShellVariablePassing(t *testing.T) {
 	xmlConfig := []byte(`<?xml version="1.0" encoding="UTF-16"?>
 	<pipeline>
 		<scripts>
-			<script id="extract" language="` + lang + `" output_var="GCLOUD_BILLING_JSON">
+			<script id="extract" language="` + lang + `" output_variable="GCLOUD_BILLING_JSON">
 				echo {"account_id": "12345"}
 			</script>
 			<script id="echo_data" language="` + lang + `">
@@ -238,7 +238,7 @@ func TestDotnetScriptExecution(t *testing.T) {
 			<variable name="TEST_VAR" value="AntigravityPower" />
 		</variables>
 		<scripts>
-			<script id="cs_test" language="dotnet-script" output_var="CS_OUT">
+			<script id="cs_test" language="dotnet-script" output_variable="CS_OUT">
 				using System;
 				var val = Environment.GetEnvironmentVariable("TEST_VAR");
 				Console.Write("CSharpOutput: " + val);
@@ -294,7 +294,7 @@ func TestExecutorContextCancellation(t *testing.T) {
 			<variable name="LoopCond" value="true" />
 		</variables>
 		<scripts>
-			<while if_var="LoopCond" if_equals="true">
+			<while input_variable="LoopCond" if_equals="true">
 				<script id="inside_loop" language="go">
 					package main
 					import "time"
@@ -438,7 +438,7 @@ func TestSQLAndSQLBulk(t *testing.T) {
 			</sql_bulk>
 
 			<!-- Test <sql> tag with output_var to fetch records -->
-			<sql id="select_dest" db="test_sql_db" output_var="dest_content">
+			<sql id="select_dest" db="test_sql_db" output_variable="dest_content">
 				SELECT name FROM dest_table ORDER BY id ASC
 			</sql>
 		</scripts>
@@ -498,16 +498,16 @@ func TestSQLDMLWithReturning(t *testing.T) {
 			<sql id="setup" db="dml_test_db">
 				CREATE TABLE items (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, status TEXT);
 			</sql>
-			<sql id="insert_returning" db="dml_test_db" output_var="inserted_id">
+			<sql id="insert_returning" db="dml_test_db" output_variable="inserted_id">
 				INSERT INTO items (name, status) VALUES ('Widget A', 'pending') RETURNING id;
 			</sql>
-			<sql id="update_returning" db="dml_test_db" output_var="updated_status">
+			<sql id="update_returning" db="dml_test_db" output_variable="updated_status">
 				UPDATE items SET status = 'completed' WHERE id = 1 RETURNING status;
 			</sql>
-			<sql id="delete_returning" db="dml_test_db" output_var="deleted_name">
+			<sql id="delete_returning" db="dml_test_db" output_variable="deleted_name">
 				DELETE FROM items WHERE id = 1 RETURNING name;
 			</sql>
-			<sql id="update_with_rowcount" db="dml_test_db" output_var="row_count_val">
+			<sql id="update_with_rowcount" db="dml_test_db" output_variable="row_count_val">
 				UPDATE items SET status = 'active'; SELECT 42 AS "@@ROWCOUNT";
 			</sql>
 		</scripts>
@@ -608,7 +608,7 @@ func TestSQLExecutionDoesNotDropDeletedAtColumns(t *testing.T) {
 				CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT, deleted_at TEXT);
 				INSERT INTO users (id, name, deleted_at) VALUES (1, 'Alice', '2026-01-01');
 			</sql>
-			<sql id="fetch_deleted" db="dml_test_db" output_var="deleted_rows">
+			<sql id="fetch_deleted" db="dml_test_db" output_variable="deleted_rows">
 				SELECT id, name, deleted_at FROM users WHERE id = 1;
 			</sql>
 		</flow>
@@ -739,7 +739,7 @@ func TestNestedTransactions(t *testing.T) {
 					INSERT INTO audit_log VALUES ('outer_finish');
 				</sql>
 			</group>
-			<sql id="verify" db="nested_tx_db" output_var="total_logs">
+			<sql id="verify" db="nested_tx_db" output_variable="total_logs">
 				SELECT COUNT(*) as count FROM audit_log;
 			</sql>
 		</flow>
@@ -796,7 +796,7 @@ func TestExcelReadWithoutHeader(t *testing.T) {
 	xmlConfig := []byte(`<?xml version="1.0" encoding="UTF-16"?>
 	<pipeline>
 		<flow>
-			<excel_read id="read_no_header" file="` + filepath.ToSlash(excelFile) + `" sheet="Data" header="false" var="excel_data" />
+			<excel_read id="read_no_header" file="` + filepath.ToSlash(excelFile) + `" sheet="Data" header="false" output_variable="excel_data" />
 		</flow>
 	</pipeline>`)
 
@@ -1005,7 +1005,7 @@ func TestXSDAlignedNodeAttributes(t *testing.T) {
             <foreach id="loop1" db="testdb" buffer="true" mode="buffer">
                 SELECT id FROM items;
                 <group>
-                    <html_template id="tmpl1" var="rendered">
+                    <html_template id="tmpl1" output_variable="rendered">
                         &lt;b&gt;Item {{.id}}&lt;/b&gt;
                     </html_template>
                 </group>
@@ -1154,7 +1154,7 @@ print(label .. ":" .. tostring(doubled))
 		<variable name="SCRIPTS_DIR" type="string" value="%s" />
 	</variables>
 	<flow>
-		<script id="lua_cdata" language="lua" output_var="LUA_INLINE_OUT">
+		<script id="lua_cdata" language="lua" output_variable="LUA_INLINE_OUT">
 			<![CDATA[
 			local threshold = vars.GetNumber("MIN_SCORE")
 			local count = 0
@@ -1167,7 +1167,7 @@ print(label .. ":" .. tostring(doubled))
 			print("InlineCount=" .. tostring(count))
 			]]>
 		</script>
-		<script id="lua_file" language="lua" file_path="{{SCRIPTS_DIR}}/enrich.lua" output_var="LUA_FILE_OUT" />
+		<script id="lua_file" language="lua" file_path="{{SCRIPTS_DIR}}/enrich.lua" output_variable="LUA_FILE_OUT" />
 	</flow>
 </pipeline>`, filepath.ToSlash(tmpDir)))
 
@@ -1253,7 +1253,7 @@ func TestSessionGroupTempTablePersistence(t *testing.T) {
 			</foreach>
 
 			<!-- Step 5: Separate SQL node queries TEMP table count -->
-			<sql id="count_temp" db="session_db" output_var="TEMP_COUNT">
+			<sql id="count_temp" db="session_db" output_variable="TEMP_COUNT">
 				SELECT COUNT(*) FROM temp_staging;
 			</sql>
 
@@ -1263,7 +1263,7 @@ func TestSessionGroupTempTablePersistence(t *testing.T) {
 			</sql_bulk>
 		</group>
 
-		<sql id="verify_final" db="session_db" output_var="FINAL_SUM">
+		<sql id="verify_final" db="session_db" output_variable="FINAL_SUM">
 			SELECT SUM(amount) FROM final_orders;
 		</sql>
 	</flow>

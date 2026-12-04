@@ -76,7 +76,7 @@ The `<sql>` node accepts an optional `timeout` attribute. When specified with a 
 
 ```xml
 <!-- Cancel query if it runs longer than 30 seconds -->
-<sql id="fetch_recent_orders" db="AnalyticsDB" output_var="OrderCount" timeout="30s">
+<sql id="fetch_recent_orders" db="AnalyticsDB" output_variable="OrderCount" timeout="30s">
     SELECT COUNT(*) FROM dbo.Orders WHERE OrderDate >= '2026-01-01';
 </sql>
 
@@ -190,7 +190,7 @@ The `<group>` node supports a `timeout` attribute that establishes a shared exec
              response_header_timeout="30s"
              idle_conn_timeout="60s"
              max_idle_conns_per_host="10"
-             output_var="ReportPayload"
+             output_variable="ReportPayload"
              status_code_var="HttpStatus">
     {"report_type": "monthly_ledger", "month": "{{ReportMonth}}"}
 </http_client>
@@ -207,12 +207,12 @@ Nodes such as `<script>`, `<foreach>`, `<while>`, `<parallel>`, `<kv>`, and `<kv
 3. **For `<while>` loops**, configure `max_iterations` (or `max_loops`, default `1000`) to bound loop execution count:
 
 ```xml
-<while id="poll_job_status" var="JobState" equals="RUNNING" max_iterations="60">
+<while id="poll_job_status" input_variable="JobState" equals="RUNNING" max_iterations="60">
     <http_client id="check_status"
                  url="https://api.example.com/jobs/{{JobID}}"
                  timeout="5s"
-                 output_var="JobResponse" />
-    <json_path id="extract_state" var="JobResponse" path="$.state" output_var="JobState" />
+                 output_variable="JobResponse" />
+    <json_path id="extract_state" input_variable="JobResponse" path="$.state" output_variable="JobState" />
     <script id="wait_before_next_poll" language="pwsh">
         Start-Sleep -Seconds 2
     </script>

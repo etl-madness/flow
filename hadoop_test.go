@@ -150,11 +150,11 @@ func TestWebHDFSNodeEndToEndAndWorkDirConfinement(t *testing.T) {
 		</databases>
 		<flow>
 			<hdfs id="mk" db="lake" op="mkdir" remote_path="/data/in" />
-			<hdfs id="put1" db="lake" op="put" local_path="input.txt" remote_path="/data/in/file1.txt" overwrite="true" output_var="put_bytes" />
-			<hdfs id="stat1" db="lake" op="stat" remote_path="/data/in/file1.txt" output_var="stat_json" />
-			<hdfs id="list1" db="lake" op="list" remote_path="/data/in" output_var="list_json" />
+			<hdfs id="put1" db="lake" op="put" local_path="input.txt" remote_path="/data/in/file1.txt" overwrite="true" output_variable="put_bytes" />
+			<hdfs id="stat1" db="lake" op="stat" remote_path="/data/in/file1.txt" output_variable="stat_json" />
+			<hdfs id="list1" db="lake" op="list" remote_path="/data/in" output_variable="list_json" />
 			<hdfs id="mv1" db="lake" op="move" remote_path="/data/in/file1.txt" dest_path="/data/in/file2.txt" />
-			<hdfs id="get1" db="lake" op="get" remote_path="/data/in/file2.txt" local_path="downloaded.txt" output_var="get_bytes" />
+			<hdfs id="get1" db="lake" op="get" remote_path="/data/in/file2.txt" local_path="downloaded.txt" output_variable="get_bytes" />
 			<hdfs id="del1" db="lake" op="delete" remote_path="/data/in/file2.txt" />
 		</flow>
 	</pipeline>`, srv.URL)
@@ -415,8 +415,8 @@ func TestHadoopJobLivyAndYARN(t *testing.T) {
 
 	xmlCfg := fmt.Sprintf(`<pipeline>
 		<flow>
-			<hadoop_job id="spark_etl" engine="livy" url="%s" file="hdfs:///jobs/etl.jar" class_name="com.acme.ETL" args="2026-12-03,prod" queue="etl" poll_interval="10ms" job_id_var="livy_id" output_var="livy_out" />
-			<yarn_job id="yarn_etl" url="%s" queue="default" job_name="nightly_mr" poll_interval="10ms" job_id_var="yarn_id" output_var="yarn_out">
+			<hadoop_job id="spark_etl" engine="livy" url="%s" file="hdfs:///jobs/etl.jar" class_name="com.acme.ETL" args="2026-12-03,prod" queue="etl" poll_interval="10ms" job_id_var="livy_id" output_variable="livy_out" />
+			<yarn_job id="yarn_etl" url="%s" queue="default" job_name="nightly_mr" poll_interval="10ms" job_id_var="yarn_id" output_variable="yarn_out">
 				{"application-type":"MAPREDUCE","am-container-spec":{"commands":{"command":"echo ok"}}}
 			</yarn_job>
 		</flow>

@@ -14,10 +14,10 @@ func TestParseXMLConfig_Assert(t *testing.T) {
 		<variable name="ENV" type="string" value="production"/>
 		
 		<!-- Explicit ID and basic attributes -->
-		<assert id="check_env" var="ENV" equals="production" operator="==" message="Environment must be production" on_failure="halt"/>
+		<assert id="check_env" input_variable="ENV" equals="production" operator="==" message="Environment must be production" on_failure="halt"/>
 
 		<!-- Omitted ID (auto-generated ID) with failure variables and child nodes -->
-		<assert var="ENV" value="staging" on_failure="warn" fail_var="IS_STAGING" fail_val="false">
+		<assert input_variable="ENV" value="staging" on_failure="warn" output_variable="IS_STAGING" fail_val="false">
 			<on_failure>
 				<script id="fallback_script" language="go">
 					println("Handling assertion failure...")
@@ -53,7 +53,7 @@ func TestParseXMLConfig_Assert(t *testing.T) {
 		t.Errorf("Expected ID 'check_env', got %q", a1.ID)
 	}
 	if a1.Var != "ENV" || a1.Equals != "production" || a1.Operator != "==" {
-		t.Errorf("Attributes mismatch on n1: var=%q, equals=%q, operator=%q", a1.Var, a1.Equals, a1.Operator)
+		t.Errorf("Attributes mismatch on n1: input_variable=%q, equals=%q, operator=%q", a1.Var, a1.Equals, a1.Operator)
 	}
 	if a1.OnFailure != "halt" || a1.Message != "Environment must be production" {
 		t.Errorf("Failure handler mismatch on n1: on_failure=%q, message=%q", a1.OnFailure, a1.Message)
@@ -72,7 +72,7 @@ func TestParseXMLConfig_Assert(t *testing.T) {
 		t.Errorf("Expected auto-assigned ID 'assert_1', got %q", a2.ID)
 	}
 	if a2.Value != "staging" || a2.FailVar != "IS_STAGING" || a2.FailVal != "false" {
-		t.Errorf("Attributes mismatch on n2: value=%q, fail_var=%q, fail_val=%q", a2.Value, a2.FailVar, a2.FailVal)
+		t.Errorf("Attributes mismatch on n2: value=%q, output_variable=%q, fail_val=%q", a2.Value, a2.FailVar, a2.FailVal)
 	}
 	if len(a2.FailureNodes) != 1 {
 		t.Fatalf("Expected 1 node inside <on_failure>, got %d", len(a2.FailureNodes))
@@ -99,7 +99,7 @@ func TestValidateAST_Assert(t *testing.T) {
 		}
 	})
 
-	t.Run("Missing Var Attribute", func(t *testing.T) {
+	t.Run("Missing Input Variable Attribute", func(t *testing.T) {
 		nodes := []PipelineNode{
 			{
 				Kind: NodeAssert,
@@ -110,9 +110,9 @@ func TestValidateAST_Assert(t *testing.T) {
 		}
 		err := ValidateAST(nil, nodes, nil)
 		if err == nil {
-			t.Fatal("Expected error for missing 'var' attribute, got nil")
+			t.Fatal("Expected error for missing 'input_variable' attribute, got nil")
 		}
-		if !strings.Contains(err.Error(), "missing required 'var' attribute") {
+		if !strings.Contains(err.Error(), "missing required 'input_variable' attribute") {
 			t.Errorf("Unexpected error message: %v", err)
 		}
 	})

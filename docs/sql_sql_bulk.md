@@ -10,8 +10,8 @@ Choosing the right node and tuning configuration is critical for achieving optim
 
 | Workload Scenario | Recommended Node | Key Options & Attributes | Rationale & Performance Impact |
 | :--- | :--- | :--- | :--- |
-| **Schema Initialization (DDL) & Basic Queries** | `<sql>` | `db="db_name"`<br>`output_var="MY_VAR"` | Direct execution. Statements returning rows (`SELECT`, `SHOW`, `WITH`) format outputs into `output_var`. |
-| **Complex In-Database ETL / Multi-Stage Transformations** | `<sql>` | `db="db_name"`<br>`output_var="ROW_COUNT"` | Ideal for heavy in-database processing (CTEs, `MERGE`, temp tables, indexing). Keeps data inside the database engine; ends with `SELECT @@ROWCOUNT` or summary scalar. |
+| **Schema Initialization (DDL) & Basic Queries** | `<sql>` | `db="db_name"`<br>`output_variable="MY_VAR"` | Direct execution. Statements returning rows (`SELECT`, `SHOW`, `WITH`) format outputs into `output_variable`. |
+| **Complex In-Database ETL / Multi-Stage Transformations** | `<sql>` | `db="db_name"`<br>`output_variable="ROW_COUNT"` | Ideal for heavy in-database processing (CTEs, `MERGE`, temp tables, indexing). Keeps data inside the database engine; ends with `SELECT @@ROWCOUNT` or summary scalar. |
 | **Cross-Database Table Replication (e.g. Postgres → SQL Server)** | `<sql_bulk>` | `db="src_db"`<br>`target_db="dst_db"`<br>`target_table="fact_table"`<br>`batch_size="10000"` | Streams rows across disparate engines with constant $O(1)$ memory. Eliminates intermediate CSV/JSON files and memory bloat. |
 | **High-Throughput SQL Server Ingestion** | `<sql_bulk>` | `tablock="true"`<br>`check_constraints="false"`<br>`batch_size="25000"` | Activates SQL Server minimal logging (`TABLOCK`) and disables constraint checking during bulk insertion for maximum MB/sec throughput. |
 | **Preserving Identity & Explicit NULLs during Bulk Copies** | `<sql_bulk>` | `keep_nulls="true"`<br>`fire_triggers="false"` | Prevents default column constraints from replacing explicit `NULL` values during bulk ingestion. |
@@ -23,7 +23,7 @@ Choosing the right node and tuning configuration is critical for achieving optim
 ```mermaid
 flowchart TD
     Start["Incoming Database Task"] --> Q1{"Are you moving data across tables or different databases?"}
-    
+
     Q1 -- "Yes (Replication / Ingestion)" --> Q2{"Are you transforming rows in Go or calling external APIs per row?"}
     Q2 -- "No (Direct Copy)" --> Bulk["Use <sql_bulk><br>• Set batch_size=10000-50000<br>• Enable tablock for MSSQL<br>• Zero RAM footprint"]
     Q2 -- "Yes (Row-by-Row APIs/Scripts)" --> ForEach["Use <foreach><br>• Default streaming mode: O(1) RAM<br>• Sub-millisecond cursor fetch"]
@@ -47,7 +47,7 @@ The `<sql>` node executes native SQL scripts directly on a registered database h
 | :--- | :---: | :---: | :--- |
 | `id` | **Yes** | — | Unique step identifier across the pipeline. |
 | `db` / `database` | **Yes** | — | Name of the database configured in `<databases>`. |
-| `output_var` / `var` | No | — | Name of pipeline variable to capture the returned query result set or affected row count. |
+| `output_variable` | No | — | Name of pipeline variable to capture the returned query result set or affected row count. |
 | `timeout` | No | — | Execution deadline duration (e.g., `30s`, `5m`). |
 | `retries` | No | `0` | Maximum number of retry attempts on transient errors (e.g., `database`, `http`, `filesystem`). |
 | `retry_delay` | No | `500ms` | Base delay between retry attempts (Go duration string). |
@@ -59,8 +59,8 @@ The `<sql>` node executes native SQL scripts directly on a registered database h
 Flow features a built-in state-machine SQL lexer (`scanFirstSQLStatement` / `scanSQLStatement`):
 - **Comments, Literals & Quoted Identifiers**: Skips `--` line comments, `/* ... */` block comments, XML CDATA wrappers, single-quoted string literals (`'...'` with `''` escapes), and quoted identifiers (`"..."`, `[...]`, `` `...` ``). An `INSERT` or `UPDATE` containing string literals like `'Customer returning item'` or `'Select option'` is never misclassified as a `SELECT`.
 - **Parenthesis Depth & CTE Awareness**: Tracks parenthesis nesting depth so `WITH cte AS (SELECT ...) INSERT ...` is executed as DML while `WITH cte AS (SELECT ...) SELECT ...` is executed as a query.
-- **Row-Returning Mutations**: Statements with top-level unquoted `RETURNING` (Postgres, SQLite, Oracle) or `OUTPUT` (SQL Server) clauses are executed as queries so returned rows are preserved in `output_var`.
-- **Summary Selects**: Complex multi-statement DML batches that conclude with a scalar summary (such as `SELECT @@ROWCOUNT;`) return that scalar result directly to `output_var`.
+- **Row-Returning Mutations**: Statements with top-level unquoted `RETURNING` (Postgres, SQLite, Oracle) or `OUTPUT` (SQL Server) clauses are executed as queries so returned rows are preserved in `output_variable`.
+- **Summary Selects**: Complex multi-statement DML batches that conclude with a scalar summary (such as `SELECT @@ROWCOUNT;`) return that scalar result directly to `output_variable`.
 
 ---
 
@@ -86,7 +86,7 @@ The `<sql_bulk>` node is an optimized streaming pipeline primitive that pipes ro
 | `stage_prefix` | No | `/tmp/flow_stage` | *(Hive / Impala / SparkSQL)* HDFS directory prefix for temporary staging files. |
 | `stage_format` | No | `tsv` | *(Hive / Impala / SparkSQL)* Staging file format: `tsv` or `csv`. |
 | `retries` / `retry_*` | No | `0` | Optional node-level retry policy (`retries`, `retry_delay`, `retry_backoff`, `retry_max_delay`, `retry_on`). |
-| `output_var` | No | — | Stores total number of rows streamed to destination. |
+| `output_variable` | No | — | Stores total number of rows streamed to destination. |
 
 #### Identifier Safety, Dialect Quoting, Parameter Limits & Live Progress
 - **Target Table Validation & Dialect Quoting**: `StreamETL` validates `target_table` against strict SQL identifier rules (`ValidateSQLTableRef`: `<table>` or `<schema>.<table>`) and automatically quotes table and column identifiers per dialect (`[col]` for SQL Server, `` `col` `` for MySQL/MariaDB/Hive/Impala/SparkSQL, `"col"` for PostgreSQL/Oracle/SQLite/Trino), preventing failures on reserved-word or spaced column names (`order`, `group`, `user`, `first name`).
@@ -130,10 +130,10 @@ A clean, minimal example demonstrating table setup, standard `<sql>` querying in
                   target_db="reporting_db"
                   target_table="customer_daily_spend"
                   batch_size="5000"
-                  output_var="RECORDS_SYNCED">
-            SELECT 
-                customer_id, 
-                SUM(amount) AS total_amount, 
+                  output_variable="RECORDS_SYNCED">
+            SELECT
+                customer_id,
+                SUM(amount) AS total_amount,
                 CAST(order_date AS TEXT) AS order_date
             FROM orders
             WHERE order_date = CURRENT_DATE - INTERVAL '1 day'
@@ -141,7 +141,7 @@ A clean, minimal example demonstrating table setup, standard `<sql>` querying in
         </sql_bulk>
 
         <!-- 3. Simple SQL: Query the row count from the destination table -->
-        <sql id="verify_sync" db="reporting_db" output_var="VERIFY_COUNT">
+        <sql id="verify_sync" db="reporting_db" output_variable="VERIFY_COUNT">
             SELECT COUNT(*) AS total_synced_customers FROM customer_daily_spend;
         </sql>
     </flow>
@@ -164,8 +164,8 @@ This production-grade script executes a high-volume data warehouse consolidation
 <pipeline xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
           xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
     <databases>
-        <database name="dw_sqlserver" 
-                  driver="sqlserver" 
+        <database name="dw_sqlserver"
+                  driver="sqlserver"
                   connection_string="sqlserver://etl_user:P@ssw0rd123@sql-dw.corp.internal:1433?database=EnterpriseDW&amp;encrypt=true"
                   max_open_conns="50"
                   max_idle_conns="10"
@@ -174,10 +174,10 @@ This production-grade script executes a high-volume data warehouse consolidation
 
     <flow>
         <!-- Complex Enterprise Batch: Executes multi-stage transforms on millions of rows, returning only @@ROWCOUNT -->
-        <sql id="execute_nightly_warehouse_consolidation" 
-             db="dw_sqlserver" 
+        <sql id="execute_nightly_warehouse_consolidation"
+             db="dw_sqlserver"
              timeout="45m"
-             output_var="TOTAL_ROWS_AFFECTED">
+             output_variable="TOTAL_ROWS_AFFECTED">
             <![CDATA[
             SET NOCOUNT ON;
             SET XACT_ABORT ON;
@@ -185,7 +185,7 @@ This production-grade script executes a high-volume data warehouse consolidation
             BEGIN TRANSACTION;
 
             -- 1. Create optimized staging structure in tempdb
-            IF OBJECT_ID('tempdb..#StagedEvents') IS NOT NULL 
+            IF OBJECT_ID('tempdb..#StagedEvents') IS NOT NULL
                 DROP TABLE #StagedEvents;
 
             CREATE TABLE #StagedEvents (
@@ -201,7 +201,7 @@ This production-grade script executes a high-volume data warehouse consolidation
 
             -- 2. Populate staging and filter duplicates across 15M+ raw ingest records
             INSERT INTO #StagedEvents WITH (TABLOCK)
-            SELECT 
+            SELECT
                 r.EventKey,
                 r.AccountID,
                 r.EventCode,
@@ -209,7 +209,7 @@ This production-grade script executes a high-volume data warehouse consolidation
                 r.EventTimestamp,
                 HASHBYTES('SHA2_256', CONCAT(r.EventKey, '|', r.AccountID, '|', r.PayloadAmount, '|', r.EventTimestamp)) AS RowHash,
                 ROW_NUMBER() OVER (
-                    PARTITION BY r.EventKey, r.AccountID 
+                    PARTITION BY r.EventKey, r.AccountID
                     ORDER BY r.IngestTimestamp DESC, r.SequenceID DESC
                 ) AS DedupRank
             FROM RawIngest.IncomingEvents r WITH (NOLOCK)
@@ -219,7 +219,7 @@ This production-grade script executes a high-volume data warehouse consolidation
             -- 3. Perform High-Volume MERGE into Production Fact Table
             MERGE INTO Fact.AccountTransactions WITH (TABLOCK) AS tgt
             USING (
-                SELECT 
+                SELECT
                     EventKey,
                     AccountID,
                     EventCode,
@@ -230,10 +230,10 @@ This production-grade script executes a high-volume data warehouse consolidation
                 WHERE DedupRank = 1
             ) AS src
             ON (tgt.EventKey = src.EventKey AND tgt.AccountID = src.AccountID)
-            
+
             -- Update existing records if payload or hash has evolved
             WHEN MATCHED AND tgt.RowHash <> src.RowHash THEN
-                UPDATE SET 
+                UPDATE SET
                     tgt.EventCode = src.EventCode,
                     tgt.PayloadAmount = src.PayloadAmount,
                     tgt.EventTimestamp = src.EventTimestamp,
@@ -268,12 +268,12 @@ This production-grade script executes a high-volume data warehouse consolidation
 
             -- 4. Mark staging source rows as PROCESSED in the raw ingest ledger
             UPDATE raw
-            SET 
+            SET
                 raw.ProcessingStatus = 'PROCESSED',
                 raw.ProcessedUTC = GETUTCDATE()
             FROM RawIngest.IncomingEvents raw
-            INNER JOIN #StagedEvents stg 
-                ON raw.EventKey = stg.EventKey 
+            INNER JOIN #StagedEvents stg
+                ON raw.EventKey = stg.EventKey
                AND raw.AccountID = stg.AccountID
             WHERE stg.DedupRank = 1;
 
@@ -318,14 +318,14 @@ This example replicates 20 million rows from a PostgreSQL transaction log into a
 <pipeline xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
           xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
     <databases>
-        <database name="source_pg" 
-                  driver="postgres" 
+        <database name="source_pg"
+                  driver="postgres"
                   connection_string="postgresql://pg_read:Secret2026@pg-cluster.internal:5432/tx_db?sslmode=require"
                   max_open_conns="30"
                   workload="bulk" />
 
-        <database name="dest_mssql" 
-                  driver="sqlserver" 
+        <database name="dest_mssql"
+                  driver="sqlserver"
                   connection_string="sqlserver://sa:Secret2026@mssql-dw.internal:1433?database=StagingLake"
                   max_open_conns="30"
                   workload="bulk" />
@@ -342,8 +342,8 @@ This example replicates 20 million rows from a PostgreSQL transaction log into a
                   check_constraints="false"
                   fire_triggers="false"
                   keep_nulls="true"
-                  output_var="REPLICATED_ROW_COUNT">
-            SELECT 
+                  output_variable="REPLICATED_ROW_COUNT">
+            SELECT
                 tx_id,
                 account_id,
                 merchant_id,

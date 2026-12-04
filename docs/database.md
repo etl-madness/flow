@@ -111,9 +111,9 @@ Use a larger pool for high-throughput bulk workloads and a shorter idle lifetime
 Used for executing standard SQL scripts (DDL, DML, multi-statement batches, and analytical queries).
 - **`db` / `database`**: Name of the configured database connection to execute against.
 - **`id`**: Unique identifier for this step.
-- **`output_var` / `var` / `variable`**: (Optional) Pipeline variable where query results (with column headers) or affected row counts will be stored as a string.
+- **`output_variable`**: (Optional) Pipeline variable where query results (with column headers) or affected row counts will be stored as a string.
 - **Intelligent Query vs. DML Classification**: Flow employs a token-aware query classifier (`isDMLQuery`) that strips SQL line comments (`--`), block comments (`/* ... */`), and XML `<![CDATA[...]]>` tags.
-  - **Query Mode**: Statements starting with `SELECT`, `WITH`, `SHOW`, `PRAGMA`, `DESCRIBE`, or containing row-returning clauses like `RETURNING` or `OUTPUT` are executed as queries. Results are formatted as a tabular text block into `output_var`. Columns named `deleted_at`, `is_deleted`, `insert_ts`, or `update_count` are recognized as regular projected columns without false DML classification.
+  - **Query Mode**: Statements starting with `SELECT`, `WITH`, `SHOW`, `PRAGMA`, `DESCRIBE`, or containing row-returning clauses like `RETURNING` or `OUTPUT` are executed as queries. Results are formatted as a tabular text block into `output_variable`. Columns named `deleted_at`, `is_deleted`, `insert_ts`, or `update_count` are recognized as regular projected columns without false DML classification.
   - **DML / DDL Mode**: Pure mutating statements (`INSERT`, `UPDATE`, `DELETE`, `MERGE`, `DROP`, `CREATE`, `ALTER`, `TRUNCATE`) are executed as updates, and the affected row count is recorded.
 
 ### 2. `<sql_bulk>`
@@ -138,7 +138,7 @@ Executes individual atomic operations (`get`, `put`/`set`, `delete`/`del`, `scan
 - **`op`**: Operation type: `get`, `put` / `set`, `delete` / `del`, or `scan` / `list`.
 - **`key`**: Target key name.
 - **`value`**: Value payload to store (for `put` / `set`).
-- **`output_var` / `var` / `variable`**: (Optional) Pipeline variable receiving the operation result or returned values.
+- **`output_variable`**: (Optional) Pipeline variable receiving the operation result or returned values.
 - *Inline DSL*: Operations, keys, and values may also be written inside the node body (e.g. `set mykey myval` or `get mykey`).
 
 ### 4. `<kv_bulk>`
@@ -147,7 +147,7 @@ Streams records directly from a SQL query source into a target Key-Value store b
 - **`target_db`**: Target Key-Value database connection handle.
 - **`target_bucket`**: Target bucket or key namespace prefix in the destination KV store.
 - **`batch_size`**: Number of records committed per chunk (defaults to `10000`). Automatically flushes Badger write batches and submits transactional commits in Etcd.
-- **`output_var` / `var`**: (Optional) Pipeline variable receiving the total count of transferred records.
+- **`output_variable`**: (Optional) Pipeline variable receiving the total count of transferred records.
 - *Query Body*: The enclosed SQL query must project at least two columns: `key` (col 1) and `value` (col 2).
 
 ---
@@ -177,8 +177,8 @@ Initialize a database table structure and load initial seed data.
                 visitor_ip TEXT,
                 viewed_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             );
-            
-            INSERT INTO page_views (url, visitor_ip) VALUES 
+
+            INSERT INTO page_views (url, visitor_ip) VALUES
             ('/home', '192.168.1.1'),
             ('/products', '192.168.1.100'),
             ('/checkout', '192.168.1.100');
@@ -203,11 +203,11 @@ Filter database records dynamically utilizing pipeline environment variables.
         <variable name="LIMIT_COUNT" type="int" value="10" />
     </variables>
     <flow>
-        <sql id="fetch_top_products" db="production_db" output_var="RECOMMENDED_PRODUCTS">
-            SELECT product_id, title, rating 
-            FROM store.products 
-            WHERE rating >= {{MIN_RATING}} 
-            ORDER BY rating DESC 
+        <sql id="fetch_top_products" db="production_db" output_variable="RECOMMENDED_PRODUCTS">
+            SELECT product_id, title, rating
+            FROM store.products
+            WHERE rating >= {{MIN_RATING}}
+            ORDER BY rating DESC
             LIMIT {{LIMIT_COUNT}};
         </sql>
     </flow>
@@ -228,13 +228,13 @@ Bulk replicate records from a production database directly into a separate analy
     </databases>
     <flow>
         <!-- Stream rows in batches of 5000 directly from source to target -->
-        <sql_bulk id="archive_historical_logs" 
-                  db="prod_db" 
-                  target_db="archive_db" 
-                  target_table="historical_logs" 
+        <sql_bulk id="archive_historical_logs"
+                  db="prod_db"
+                  target_db="archive_db"
+                  target_table="historical_logs"
                   batch_size="5000">
-            SELECT log_id, event, severity, created_at 
-            FROM system.logs 
+            SELECT log_id, event, severity, created_at
+            FROM system.logs
             WHERE created_at &lt; DATE_SUB(NOW(), INTERVAL 90 DAY);
         </sql_bulk>
     </flow>
@@ -254,9 +254,9 @@ Consolidate multiple database reports into separate tabs inside a single `.xlsx`
     </databases>
     <flow>
         <!-- Tab 1: Store Sales Overview -->
-        <excel_write id="write_sales_overview" 
-                     file="./reports/Retail_Dashboard.xlsx" 
-                     sheet="Sales Summary" 
+        <excel_write id="write_sales_overview"
+                     file="./reports/Retail_Dashboard.xlsx"
+                     sheet="Sales Summary"
                      db="retail_db">
             SELECT date_trunc('month', sale_date) AS sale_month, SUM(revenue) AS total_revenue
             FROM sales.daily_ledger
@@ -264,9 +264,9 @@ Consolidate multiple database reports into separate tabs inside a single `.xlsx`
         </excel_write>
 
         <!-- Tab 2: Best Performing Products -->
-        <excel_write id="write_top_inventory" 
-                     file="./reports/Retail_Dashboard.xlsx" 
-                     sheet="Top Products" 
+        <excel_write id="write_top_inventory"
+                     file="./reports/Retail_Dashboard.xlsx"
+                     sheet="Top Products"
                      db="retail_db">
             SELECT sku, product_name, units_sold, stock_on_hand
             FROM sales.product_performance
@@ -293,28 +293,28 @@ Build a complete end-to-end data staging, bulk copy, and multi-tab Excel dashboa
         <!-- 1. Staging tables creation -->
         <sql id="create_staging_structures" db="reporting_warehouse">
             CREATE TABLE IF NOT EXISTS stg_leads (
-                lead_id INTEGER, 
-                company TEXT, 
-                deal_size REAL, 
+                lead_id INTEGER,
+                company TEXT,
+                deal_size REAL,
                 stage TEXT
             );
         </sql>
 
         <!-- 2. Bulk stream dynamic leads data directly to staging database -->
-        <sql_bulk id="stage_crm_leads" 
-                  db="crm_db" 
-                  target_db="reporting_warehouse" 
-                  target_table="stg_leads" 
+        <sql_bulk id="stage_crm_leads"
+                  db="crm_db"
+                  target_db="reporting_warehouse"
+                  target_table="stg_leads"
                   batch_size="1000">
-            SELECT id AS lead_id, company, deal_size, status AS stage 
-            FROM public.leads 
+            SELECT id AS lead_id, company, deal_size, status AS stage
+            FROM public.leads
             WHERE status IN ('Qualified', 'Proposal Sent');
         </sql_bulk>
 
         <!-- 3. Export Summary to Sheet 1 -->
-        <excel_write id="report_summary" 
-                     file="./reports/CRM_Leads_Report.xlsx" 
-                     sheet="Summary Overview" 
+        <excel_write id="report_summary"
+                     file="./reports/CRM_Leads_Report.xlsx"
+                     sheet="Summary Overview"
                      db="reporting_warehouse">
             SELECT stage, COUNT(lead_id) AS total_leads, SUM(deal_size) AS pipeline_value
             FROM stg_leads
@@ -322,9 +322,9 @@ Build a complete end-to-end data staging, bulk copy, and multi-tab Excel dashboa
         </excel_write>
 
         <!-- 4. Export Raw Details to Sheet 2 -->
-        <excel_write id="report_raw_details" 
-                     file="./reports/CRM_Leads_Report.xlsx" 
-                     sheet="Lead Details" 
+        <excel_write id="report_raw_details"
+                     file="./reports/CRM_Leads_Report.xlsx"
+                     sheet="Lead Details"
                      db="reporting_warehouse">
             SELECT lead_id, company, deal_size, stage
             FROM stg_leads
@@ -347,8 +347,8 @@ Extract data from a spreadsheet using `<excel_read>` and write it to a database 
     </databases>
     <flow>
         <!-- 1. Extract spreadsheet data into a pipeline variable containing JSON string -->
-        <excel_read file="./uploads/inventory_updates.xlsx" sheet="New_Arrivals" header="true" output_var="EXCEL_JSON" />
-        
+        <excel_read file="./uploads/inventory_updates.xlsx" sheet="New_Arrivals" header="true" output_variable="EXCEL_JSON" />
+
         <!-- 2. Loop over extracted data programmatically and insert/update in database -->
         <script lang="go">
             package main
@@ -358,32 +358,32 @@ Extract data from a spreadsheet using `<excel_read>` and write it to a database 
                 "host/vars"
                 "host/db"
             )
-            
+
             type Item struct {
                 SKU   string  `json:"sku"`
                 Name  string  `json:"name"`
                 Price float64 `json:"price"`
                 Stock int     `json:"stock"`
             }
-            
+
             func main() {
                 jsonData := vars.GetString("EXCEL_JSON")
                 var items []Item
                 if err := json.Unmarshal([]byte(jsonData), &items); err != nil {
                     panic(err)
                 }
-                
+
                 // Retrieve the database connection
                 conn, err := db.Get("inventory_db")
                 if err != nil {
                     panic(err)
                 }
-                
+
                 for _, item := range items {
                     _, err := conn.Exec(`
-                        INSERT INTO products (sku, name, price, stock) 
-                        VALUES ($1, $2, $3, $4) 
-                        ON CONFLICT (sku) 
+                        INSERT INTO products (sku, name, price, stock)
+                        VALUES ($1, $2, $3, $4)
+                        ON CONFLICT (sku)
                         DO UPDATE SET price = EXCLUDED.price, stock = EXCLUDED.stock`,
                         item.SKU, item.Name, item.Price, item.Stock,
                     )
@@ -417,24 +417,24 @@ Flow implements a thread-safe transaction stack (`activeTxs`):
     <flow>
         <!-- Outer transaction boundary with a 30s deadline -->
         <group id="transfer_funds_txn" transaction="true" db="finance_db" timeout="30s" description="Transfers balance safely between accounts">
-            
+
             <!-- Step 1: Withdraw from Account A -->
             <sql id="withdraw_acc_a" db="finance_db">
                 UPDATE accounts SET balance = balance - 250.00 WHERE account_id = 'ACC-001' AND balance >= 250.00;
             </sql>
-            
+
             <!-- Step 2: Nested transaction block using ANSI SAVEPOINT -->
             <group id="nested_audit_log" transaction="true" db="finance_db">
                 <sql id="log_txn_event" db="finance_db">
                     INSERT INTO transactions_ledger (from_account, to_account, amount) VALUES ('ACC-001', 'ACC-002', 250.00);
                 </sql>
             </group>
-            
+
             <!-- Step 3: Deposit into Account B -->
             <sql id="deposit_acc_b" db="finance_db">
                 UPDATE accounts SET balance = balance + 250.00 WHERE account_id = 'ACC-002';
             </sql>
-            
+
         </group>
     </flow>
 </pipeline>
@@ -454,12 +454,12 @@ If your database engine supports native JSON processing functions, you can pass 
     </databases>
     <flow>
         <!-- 1. Extract spreadsheet rows to a variable containing a JSON array string -->
-        <excel_read file="./uploads/catalog.xlsx" sheet="Products" header="true" output_var="CATALOG_JSON" />
+        <excel_read file="./uploads/catalog.xlsx" sheet="Products" header="true" output_variable="CATALOG_JSON" />
 
         <!-- 2. Deserialize and insert directly inside SQL using postgres JSON engine functions -->
         <sql id="import_catalog" db="store_db">
             INSERT INTO store.inventory (sku, name, price)
-            SELECT sku, name, price 
+            SELECT sku, name, price
             FROM json_populate_recordset(NULL::store.inventory, '{{CATALOG_JSON}}');
         </sql>
     </flow>
@@ -475,12 +475,12 @@ If your database engine supports native JSON processing functions, you can pass 
     </databases>
     <flow>
         <!-- 1. Extract worksheet data into a variable containing a JSON array string -->
-        <excel_read file="./uploads/users.xlsx" sheet="Sheet1" header="true" output_var="USER_JSON" />
+        <excel_read file="./uploads/users.xlsx" sheet="Sheet1" header="true" output_variable="USER_JSON" />
 
         <!-- 2. Parse and insert using SQLite's built-in json_each function -->
         <sql id="import_users" db="local_db">
             INSERT INTO users (username, role)
-            SELECT 
+            SELECT
                 json_extract(value, '$.username') AS username,
                 json_extract(value, '$.role') AS role
             FROM json_each('{{USER_JSON}}');
@@ -498,7 +498,7 @@ If your database engine supports native JSON processing functions, you can pass 
     </databases>
     <flow>
         <!-- 1. Extract spreadsheet rows into a JSON array variable string -->
-        <excel_read file="./uploads/catalog.xlsx" sheet="Products" header="true" output_var="CATALOG_JSON" />
+        <excel_read file="./uploads/catalog.xlsx" sheet="Products" header="true" output_variable="CATALOG_JSON" />
 
         <!-- 2. Parse and insert using SQL Server's native OPENJSON function -->
         <sql id="import_catalog_mssql" db="mssql_db">
@@ -530,18 +530,18 @@ Demonstrates interacting with embedded stores (`bbolt`, `badger`) and server ins
     <flow>
         <!-- Attribute syntax: write and read from bbolt -->
         <kv id="set_cfg" db="local_cache" bucket="settings" op="put" key="max_workers" value="64" />
-        <kv id="get_cfg" db="local_cache" bucket="settings" op="get" key="max_workers" output_var="WORKER_COUNT" />
+        <kv id="get_cfg" db="local_cache" bucket="settings" op="get" key="max_workers" output_variable="WORKER_COUNT" />
 
         <!-- Inline DSL syntax: Redis commands -->
         <kv id="redis_cache_session" db="redis_pub" bucket="sessions">
             set sess:12345 user_session_payload
         </kv>
-        <kv id="redis_get_session" db="redis_pub" bucket="sessions" output_var="SESSION_DATA">
+        <kv id="redis_get_session" db="redis_pub" bucket="sessions" output_variable="SESSION_DATA">
             get sess:12345
         </kv>
 
         <!-- Prefix Scan -->
-        <kv id="scan_sessions" db="redis_pub" bucket="sessions" op="scan" key="sess:" output_var="ACTIVE_SESSIONS" />
+        <kv id="scan_sessions" db="redis_pub" bucket="sessions" op="scan" key="sess:" output_variable="ACTIVE_SESSIONS" />
 
         <!-- Key Deletion -->
         <kv id="delete_session" db="redis_pub" bucket="sessions" op="del" key="sess:12345" />
@@ -569,7 +569,7 @@ Streams key-value projections from a relational SQL database straight into a Key
                  target_db="fast_redis"
                  target_bucket="product_prices"
                  batch_size="5000"
-                 output_var="RECORDS_CACHED">
+                 output_variable="RECORDS_CACHED">
             SELECT sku, CAST(price AS TEXT) FROM store.products WHERE active = true
         </kv_bulk>
 

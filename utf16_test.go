@@ -217,7 +217,7 @@ func TestExecutor_XMLXPath_UTF16File(t *testing.T) {
     <variable name="BOOK_TITLE" value="" />
   </variables>
   <flow>
-    <xml_xpath id="get_title" file="` + filepath.ToSlash(xmlFile) + `" xpath="//book[@id='bk101']/title/text()" output_var="BOOK_TITLE" />
+    <xml_xpath id="get_title" file="` + filepath.ToSlash(xmlFile) + `" xpath="//book[@id='bk101']/title/text()" output_variable="BOOK_TITLE" />
   </flow>
 </pipeline>`
 
@@ -261,7 +261,7 @@ func TestExecutor_FileRead_UTF16(t *testing.T) {
     <variable name="FILE_CONTENT" value="" />
   </variables>
   <flow>
-    <file_read id="read_utf16" file="` + filepath.ToSlash(txtFile) + `" var="FILE_CONTENT" />
+    <file_read id="read_utf16" file="` + filepath.ToSlash(txtFile) + `" output_variable="FILE_CONTENT" />
   </flow>
 </pipeline>`
 

@@ -230,15 +230,15 @@ Lua scripts execute in an isolated, pure-Go Gopher-Lua VM bound to the pipeline 
   - `vars.GetBool(key)`: Returns the variable as a Lua `boolean`.
   - `vars.GetAll()`: Returns a Lua table snapshot of all pipeline variables.
   - `vars.Set(key, value)`: Writes a `string`, `number`, `boolean`, or `table` back into the pipeline `Registry` so downstream steps immediately observe the updated value.
-- **Standard Output Capture**: Calls to `print(...)` are captured into `ScriptResult.ResultsString`, `LAST_OUTPUT`, and the configured `output_var`.
+- **Standard Output Capture**: Calls to `print(...)` are captured into `ScriptResult.ResultsString`, `LAST_OUTPUT`, and the configured `output_variable`.
 - **Template Interpolation**: `{{Variable}}` placeholders are also interpolated before script evaluation.
 
-### Code Sourcing: `<![CDATA[...]]>`, `file_path`, and `var`
+### Code Sourcing: `<![CDATA[...]]>`, `file_path`, and `input_variable`
 
 Script bodies can be supplied in three ways:
 1. **Inline XML / `<![CDATA[ ... ]]>`**: Place code directly inside `<script>...</script>`. Wrapping code in `<![CDATA[ ... ]]>` avoids having to escape `<`, `>`, and `&` characters.
 2. **External File (`file_path`, `file`, or `path`)**: Load script code from disk. The path supports `{{Variable}}` interpolation and automatically decodes UTF-8, UTF-8 with BOM, UTF-16 LE, and UTF-16 BE files.
-3. **Dynamic Variable (`var` or `variable`)**: Pull the script body at runtime from a pipeline variable.
+3. **Dynamic Variable (`input_variable`)**: Pull the script body at runtime from a pipeline variable.
 
 ```xml
 <pipeline>
@@ -248,7 +248,7 @@ Script bodies can be supplied in three ways:
     </variables>
     <flow>
         <!-- Inline Lua script wrapped in CDATA -->
-        <script id="lua_transform" language="lua" output_var="LUA_SUMMARY">
+        <script id="lua_transform" language="lua" output_variable="LUA_SUMMARY">
             <![CDATA[
             local threshold = vars.GetNumber("MIN_SCORE")
             local count = 0
@@ -263,7 +263,7 @@ Script bodies can be supplied in three ways:
         </script>
 
         <!-- External script loaded from file_path with variable interpolation -->
-        <script id="external_lua" language="lua" file_path="{{SCRIPTS_DIR}}/enrich_records.lua" output_var="ENRICH_RESULT" />
+        <script id="external_lua" language="lua" file_path="{{SCRIPTS_DIR}}/enrich_records.lua" output_variable="ENRICH_RESULT" />
     </flow>
 </pipeline>
 ```

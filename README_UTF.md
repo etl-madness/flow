@@ -86,7 +86,7 @@ When validating pipelines against `pipeline.xsd`:
 ### `<file_read>` Node
 When reading files into pipeline variables:
 ```xml
-<file_read id="read_config" file="C:\exports\data.txt" var="MY_DATA" />
+<file_read id="read_config" file="C:\exports\data.txt" output_variable="MY_DATA" />
 ```
 * Uses `DecodeTextBytes` internally.
 * Eliminates null-byte corruption when reading Windows UTF-16 files into downstream variable replacements (`{{MY_DATA}}`).
@@ -94,7 +94,7 @@ When reading files into pipeline variables:
 ### `<xml_xpath>` Node
 When evaluating XPath queries against XML files or variables:
 ```xml
-<xml_xpath id="get_token" file="response.xml" xpath="//auth/token/text()" output_var="AUTH_TOKEN" />
+<xml_xpath id="get_token" file="response.xml" xpath="//auth/token/text()" output_variable="AUTH_TOKEN" />
 ```
 * Input bytes from either `file` or `var` are normalized with `NormalizeXMLBytes` prior to DOM tree construction in `xmlquery`.
 * Supports both `output_var` and `out_var` destination attributes.

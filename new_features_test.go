@@ -28,13 +28,13 @@ func TestFileSaveAndRead(t *testing.T) {
 			<variable name="file_path" type="string" value="` + strings.ReplaceAll(filePath, `\`, `/`) + `" />
 		</variables>
 		
-		<file_save id="save_1" file="{{file_path}}" var="my_content" />
-		<file_read id="read_1" file="{{file_path}}" output_var="read_content" />
+		<file_save id="save_1" file="{{file_path}}" input_variable="my_content" />
+		<file_read id="read_1" file="{{file_path}}" output_variable="read_content" />
 		
 		<file_save id="save_2" file="{{file_path}}" append="true">
 			Additional Content
 		</file_save>
-		<file_read id="read_2" file="{{file_path}}" output_var="read_content_appended" />
+		<file_read id="read_2" file="{{file_path}}" output_variable="read_content_appended" />
 	</pipeline>`)
 
 	cfg, err := ParseXMLConfig(xmlConfig)
@@ -99,11 +99,11 @@ func TestTemplate(t *testing.T) {
 			<variable name="tmpl_file" type="string" value="` + strings.ReplaceAll(tmplFilePath, `\`, `/`) + `" />
 		</variables>
 
-		<template id="tmpl_inline" output_var="res_inline">
+		<template id="tmpl_inline" output_variable="res_inline">
 			Inline tmpl: hello {{.name}}
 		</template>
 
-		<template id="tmpl_file_node" file="{{tmpl_file}}" output_var="res_file" />
+		<template id="tmpl_file_node" file="{{tmpl_file}}" output_variable="res_file" />
 	</pipeline>`)
 
 	cfg, err := ParseXMLConfig(xmlConfig)
@@ -201,7 +201,7 @@ func TestExcelReadAndWrite(t *testing.T) {
 			SELECT id, name, role FROM users ORDER BY id ASC
 		</excel_write>
 
-		<excel_read id="read_excel" file="{{excel_path}}" sheet="UsersList" header="true" output_var="excel_json" />
+		<excel_read id="read_excel" file="{{excel_path}}" sheet="UsersList" header="true" output_variable="excel_json" />
 	</pipeline>`)
 
 	cfg, err := ParseXMLConfig(xmlConfig)
@@ -275,13 +275,13 @@ func TestXMLXPath(t *testing.T) {
 		</variables>
 
 		<!-- Test reading XML from file and extracting text mode (default) using attribute xpath -->
-		<xml_xpath id="xpath_file" file="{{xml_path}}" xpath="//item/name" output_var="names_text" />
+		<xml_xpath id="xpath_file" file="{{xml_path}}" xpath="//item/name" output_variable="names_text" />
 
 		<!-- Test reading XML from file and extracting xml mode using attribute xpath -->
-		<xml_xpath id="xpath_file_xml" file="{{xml_path}}" xpath="//item/name" mode="xml" output_var="names_xml" />
+		<xml_xpath id="xpath_file_xml" file="{{xml_path}}" xpath="//item/name" mode="xml" output_variable="names_xml" />
 
 		<!-- Test reading XML from variable and extracting json_array mode using xpath from body content -->
-		<xml_xpath id="xpath_var_json" var="xml_content" mode="json_array" output_var="names_json">
+		<xml_xpath id="xpath_var_json" input_variable="xml_content" mode="json_array" output_variable="names_json">
 			//item/name
 		</xml_xpath>
 	</pipeline>`)
@@ -370,13 +370,13 @@ func TestJSONPath(t *testing.T) {
 		</variables>
 
 		<!-- Test reading JSON from file and extracting using attribute jsonpath, default (value) mode -->
-		<json_path id="jp_file" file="{{json_path}}" jsonpath="$.store.book[*].title" output_var="titles_text" />
+		<json_path id="jp_file" file="{{json_path}}" jsonpath="$.store.book[*].title" output_variable="titles_text" />
 
 		<!-- Test reading JSON from file and extracting as json_array -->
-		<json_path id="jp_file_array" file="{{json_path}}" jsonpath="$.store.book[*].price" mode="json_array" output_var="prices_json" />
+		<json_path id="jp_file_array" file="{{json_path}}" jsonpath="$.store.book[*].price" mode="json_array" output_variable="prices_json" />
 
 		<!-- Test reading JSON from variable and extracting from inner body content using json mode -->
-		<json_path id="jp_var_json" var="json_content" mode="json" output_var="bicycle_price">
+		<json_path id="jp_var_json" input_variable="json_content" mode="json" output_variable="bicycle_price">
 			$.store.bicycle.price
 		</json_path>
 	</pipeline>`)
@@ -468,13 +468,13 @@ store:
 		</variables>
 
 		<!-- Test reading YAML from file and extracting using attribute yamlpath, default (value) mode -->
-		<yaml_path id="yp_file" file="{{yaml_path}}" yamlpath="$.store.book[*].title" output_var="titles_text" />
+		<yaml_path id="yp_file" file="{{yaml_path}}" yamlpath="$.store.book[*].title" output_variable="titles_text" />
 
 		<!-- Test reading YAML from file and extracting as json_array -->
-		<yaml_path id="yp_file_array" file="{{yaml_path}}" yamlpath="$.store.book[*].price" mode="json_array" output_var="prices_json" />
+		<yaml_path id="yp_file_array" file="{{yaml_path}}" yamlpath="$.store.book[*].price" mode="json_array" output_variable="prices_json" />
 
 		<!-- Test reading YAML from variable and extracting using yaml mode -->
-		<yaml_path id="yp_var_yaml" var="yaml_content" mode="yaml" output_var="bicycle_yaml">
+		<yaml_path id="yp_var_yaml" input_variable="yaml_content" mode="yaml" output_variable="bicycle_yaml">
 			$.store.bicycle
 		</yaml_path>
 	</pipeline>`)
@@ -590,8 +590,8 @@ func TestExcelMultiTabs(t *testing.T) {
 		</excel_write>
 
 		<!-- Read both tabs to verify -->
-		<excel_read id="read_users" file="{{excel_path}}" sheet="UsersList" header="true" output_var="users_json" />
-		<excel_read id="read_products" file="{{excel_path}}" sheet="ProductsList" header="true" output_var="products_json" />
+		<excel_read id="read_users" file="{{excel_path}}" sheet="UsersList" header="true" output_variable="users_json" />
+		<excel_read id="read_products" file="{{excel_path}}" sheet="ProductsList" header="true" output_variable="products_json" />
 	</pipeline>`)
 
 	cfg, err := ParseXMLConfig(xmlConfig)

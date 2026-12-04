@@ -86,7 +86,7 @@ When validating pipelines against `pipeline.xsd`:
 ### `<file_read>` Node
 When reading files into pipeline variables:
 ```xml
-<file_read id="read_config" file="C:\exports\data.txt" var="MY_DATA" />
+<file_read id="read_config" file="C:\exports\data.txt" output_variable="MY_DATA" />
 ```
 * Uses `DecodeTextBytes` internally.
 * Eliminates null-byte corruption when reading Windows UTF-16 files into downstream variable replacements (`{{MY_DATA}}`).
@@ -94,15 +94,15 @@ When reading files into pipeline variables:
 ### `<xml_xpath>` Node
 When evaluating XPath queries against XML files or variables:
 ```xml
-<xml_xpath id="get_token" file="response.xml" xpath="//auth/token/text()" output_var="AUTH_TOKEN" />
+<xml_xpath id="get_token" file="response.xml" xpath="//auth/token/text()" output_variable="AUTH_TOKEN" />
 ```
-* Input bytes from either `file` or `var` are normalized with `NormalizeXMLBytes` prior to DOM tree construction in `xmlquery`.
-* Supports both `output_var` and `out_var` destination attributes.
+* Input bytes from either `file` or `input_variable` are normalized with `NormalizeXMLBytes` prior to DOM tree construction in `xmlquery`.
+* Supports the canonical `output_variable` destination attribute.
 
 ---
 
 ## 5. Schema Best Practices (`pipeline.xsd`)
 
-* **Schema Document Header**: Always retain `<?xml version="1.0" encoding="UTF-8"?>` on line 1 of `xsd/pipeline.xsd`. 
+* **Schema Document Header**: Always retain `<?xml version="1.0" encoding="UTF-8"?>` on line 1 of `xsd/pipeline.xsd`.
   > **Note**: Do **not** declare `encoding="UTF-16"` on `pipeline.xsd` itself. XSD files on disk are 8-bit UTF-8 text; declaring UTF-16 will cause schema compilation tools like `xmllint` to misinterpret 8-bit ASCII characters as 16-bit code units, causing fatal compilation errors (`parser error: Blank needed here`).
 * **Pipeline Instance Documents**: Pipeline XML files can declare either `encoding="UTF-8"` or `encoding="UTF-16"`; both validate and execute cleanly.

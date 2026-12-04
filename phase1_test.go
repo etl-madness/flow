@@ -397,7 +397,7 @@ func TestNodeRetriesAndBackoff(t *testing.T) {
 
 	xmlCfg := fmt.Sprintf(`<pipeline>
 		<flow>
-			<http_client id="flaky_http" url="%s" output_var="resp" retries="3" retry_delay="10ms" retry_backoff="exponential" retry_max_delay="40ms" retry_on="http" />
+			<http_client id="flaky_http" url="%s" output_variable="resp" retries="3" retry_delay="10ms" retry_backoff="exponential" retry_max_delay="40ms" retry_on="http" />
 		</flow>
 	</pipeline>`, srv.URL)
 
@@ -505,7 +505,7 @@ func TestDistributedLockSQLiteAndXML(t *testing.T) {
 		</databases>
 		<flow>
 			<lock id="orders_lock" db="lockdb" key="etl:orders" timeout="500ms" ttl="5s">
-				<sql id="inside_lock" db="lockdb" output_var="lock_val">SELECT 42</sql>
+				<sql id="inside_lock" db="lockdb" output_variable="lock_val">SELECT 42</sql>
 			</lock>
 		</flow>
 	</pipeline>`, dbFile)
