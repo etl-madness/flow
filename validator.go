@@ -138,7 +138,7 @@ func ValidateAST(preflightNodes []PipelineNode, flowNodes []PipelineNode, regist
 						knownIDs[a.ID] = true
 					}
 					if a.Var == "" {
-						errs = append(errs, fmt.Sprintf("assert node '%s' is missing required 'var' attribute", a.ID))
+						errs = append(errs, fmt.Sprintf("assert node '%s' is missing required 'input_variable' attribute", a.ID))
 					}
 					if len(a.FailureNodes) > 0 {
 						inspect(a.FailureNodes, activePinnedDBs)
@@ -316,8 +316,8 @@ func ValidateAST(preflightNodes []PipelineNode, flowNodes []PipelineNode, regist
 						}
 						knownIDs[t.ID] = true
 					}
-					if t.File == "" && strings.TrimSpace(t.Content) == "" && t.Var == "" {
-						errs = append(errs, fmt.Sprintf("template node '%s' must specify 'file', 'var', or inline content", t.ID))
+					if t.File == "" && strings.TrimSpace(t.Content) == "" {
+						errs = append(errs, fmt.Sprintf("template node '%s' must specify 'file' or inline content", t.ID))
 					}
 				}
 
@@ -330,8 +330,8 @@ func ValidateAST(preflightNodes []PipelineNode, flowNodes []PipelineNode, regist
 						}
 						knownIDs[h.ID] = true
 					}
-					if h.File == "" && strings.TrimSpace(h.Content) == "" && h.Var == "" {
-						errs = append(errs, fmt.Sprintf("html_template node '%s' must specify 'file', 'var', or inline content", h.ID))
+					if h.File == "" && strings.TrimSpace(h.Content) == "" {
+						errs = append(errs, fmt.Sprintf("html_template node '%s' must specify 'file' or inline content", h.ID))
 					}
 				}
 
@@ -345,7 +345,7 @@ func ValidateAST(preflightNodes []PipelineNode, flowNodes []PipelineNode, regist
 						knownIDs[x.ID] = true
 					}
 					if x.File == "" && x.Var == "" {
-						errs = append(errs, fmt.Sprintf("xml_xpath node '%s' must specify source 'file' or 'var' attribute", x.ID))
+						errs = append(errs, fmt.Sprintf("xml_xpath node '%s' must specify source 'file' or 'input_variable' attribute", x.ID))
 					}
 					if x.GetXPath() == "" {
 						errs = append(errs, fmt.Sprintf("xml_xpath node '%s' is missing required 'xpath' expression", x.ID))
@@ -362,7 +362,7 @@ func ValidateAST(preflightNodes []PipelineNode, flowNodes []PipelineNode, regist
 						knownIDs[j.ID] = true
 					}
 					if j.File == "" && j.Var == "" {
-						errs = append(errs, fmt.Sprintf("json_path node '%s' must specify source 'file' or 'var' attribute", j.ID))
+						errs = append(errs, fmt.Sprintf("json_path node '%s' must specify source 'file' or 'input_variable' attribute", j.ID))
 					}
 					if j.GetJSONPath() == "" {
 						errs = append(errs, fmt.Sprintf("json_path node '%s' is missing required 'path' expression", j.ID))
@@ -379,7 +379,7 @@ func ValidateAST(preflightNodes []PipelineNode, flowNodes []PipelineNode, regist
 						knownIDs[y.ID] = true
 					}
 					if y.File == "" && y.Var == "" {
-						errs = append(errs, fmt.Sprintf("yaml_path node '%s' must specify source 'file' or 'var' attribute", y.ID))
+						errs = append(errs, fmt.Sprintf("yaml_path node '%s' must specify source 'file' or 'input_variable' attribute", y.ID))
 					}
 					if y.GetYAMLPath() == "" {
 						errs = append(errs, fmt.Sprintf("yaml_path node '%s' is missing required 'path' expression", y.ID))

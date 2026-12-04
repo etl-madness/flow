@@ -189,13 +189,13 @@ func TestExecutorWorkDirAllNodeEscapes(t *testing.T) {
 		xml  string
 	}{
 		{"script_file", `<flow><script id="s1" language="go" file_path="../escape.go"/></flow>`},
-		{"template", `<flow><template id="t1" file="../escape.tmpl" output_var="o"/></flow>`},
-		{"file_read", `<flow><file_read id="fr1" file="../escape.txt" var="o"/></flow>`},
-		{"excel_read", `<flow><excel_read id="er1" file="../escape.xlsx" output_var="o"/></flow>`},
+		{"template", `<flow><template id="t1" file="../escape.tmpl" output_variable="o"/></flow>`},
+		{"file_read", `<flow><file_read id="fr1" file="../escape.txt" output_variable="o"/></flow>`},
+		{"excel_read", `<flow><excel_read id="er1" file="../escape.xlsx" output_variable="o"/></flow>`},
 		{"excel_write", `<flow><excel_write id="ew1" file="../escape.xlsx"/></flow>`},
-		{"xml_xpath", `<flow><xml_xpath id="x1" file="../escape.xml" xpath="//a" output_var="o"/></flow>`},
-		{"json_path", `<flow><json_path id="j1" file="../escape.json" path="$.a" output_var="o"/></flow>`},
-		{"yaml_path", `<flow><yaml_path id="y1" file="../escape.yaml" path="$.a" output_var="o"/></flow>`},
+		{"xml_xpath", `<flow><xml_xpath id="x1" file="../escape.xml" xpath="//a" output_variable="o"/></flow>`},
+		{"json_path", `<flow><json_path id="j1" file="../escape.json" path="$.a" output_variable="o"/></flow>`},
+		{"yaml_path", `<flow><yaml_path id="y1" file="../escape.yaml" path="$.a" output_variable="o"/></flow>`},
 	}
 
 	for _, tc := range pipelines {
@@ -225,9 +225,9 @@ func TestExecutorWorkDirFileNodesAndShellConfinement(t *testing.T) {
 	xmlDoc := `<?xml version="1.0" encoding="UTF-8"?>
 <flow>
   <file_save id="save1" file="nested/data.txt">hello-confined</file_save>
-  <file_read id="read1" file="nested/data.txt" var="read_back"/>
-  <script id="sh1" language="` + shellLang + `" output_var="sh_cwd">` + shellCmd + `</script>
-  <file_read id="read_shell" file="scripts_out/hello.txt" var="shell_file"/>
+  <file_read id="read1" file="nested/data.txt" output_variable="read_back"/>
+  <script id="sh1" language="` + shellLang + `" output_variable="sh_cwd">` + shellCmd + `</script>
+  <file_read id="read_shell" file="scripts_out/hello.txt" output_variable="shell_file"/>
 </flow>`
 
 	cfg, err := ParseXMLConfig([]byte(xmlDoc))
@@ -304,7 +304,7 @@ func TestConcurrentExecutorsIsolatedWorkDirs(t *testing.T) {
 			xmlDoc := `<?xml version="1.0" encoding="UTF-8"?>
 <flow>
   <file_save id="w" file="out.txt">worker-{{val}}</file_save>
-  <file_read id="r" file="out.txt" var="res"/>
+  <file_read id="r" file="out.txt" output_variable="res"/>
 </flow>`
 			cfg, err := ParseXMLConfig([]byte(xmlDoc))
 			if err != nil {

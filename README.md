@@ -44,7 +44,7 @@
     </variables>
     <flow>
         <!-- Embedded Lua execution inside a CDATA block -->
-        <script id="TransformMetrics" language="lua" output_var="LUA_SUMMARY">
+        <script id="TransformMetrics" language="lua" output_variable="LUA_SUMMARY">
             <![CDATA[
             local threshold = vars.GetInt("min_threshold")
             local total = 0
@@ -59,10 +59,10 @@
         </script>
 
         <!-- Embedded Lua loaded from an external file_path -->
-        <script id="EnrichData" language="lua" file_path="{{scripts_dir}}/enrich.lua" output_var="ENRICH_OUT" />
+        <script id="EnrichData" language="lua" file_path="{{scripts_dir}}/enrich.lua" output_variable="ENRICH_OUT" />
 
         <!-- Run external executable and store output in variable -->
-        <script id="ExtractData" language="shell" output_var="GCLOUD_BILLING_JSON">
+        <script id="ExtractData" language="shell" output_variable="GCLOUD_BILLING_JSON">
             ..\bqBilling.exe
         </script>
 
@@ -72,7 +72,7 @@
         </script>
 
         <!-- Bash execution -->
-        <script id="ArchiveLogs" language="bash" output_var="ARCHIVE_LOG">
+        <script id="ArchiveLogs" language="bash" output_variable="ARCHIVE_LOG">
             tar -czvf {{export_dir}}/archive.tar.gz {{export_dir}}/*.csv
         </script>
     </flow>
@@ -374,7 +374,7 @@ Below is an XML pipeline configuring two `<foreach>` loops running simultaneousl
     <flow>
         <parallel max_threads="2">
             <!-- Loop 1: Import customer records -->
-            <foreach id="SyncCustomers" db="src_db" var="customer_id">
+            <foreach id="SyncCustomers" db="src_db" input_variable="customer_id">
                 SELECT id FROM customers WHERE sync_pending = 1;
                 <sql_bulk id="MigrateCustomer" db="src_db" target_db="target_db" target_table="customers" batch_size="100">
                     SELECT name, email, country FROM customers WHERE id = {{customer_id}};
@@ -382,7 +382,7 @@ Below is an XML pipeline configuring two `<foreach>` loops running simultaneousl
             </foreach>
 
             <!-- Loop 2: Import product records concurrently -->
-            <foreach id="SyncProducts" db="src_db" var="product_id">
+            <foreach id="SyncProducts" db="src_db" input_variable="product_id">
                 SELECT id FROM products WHERE stock &gt; 0;
                 <sql_bulk id="MigrateProduct" db="src_db" target_db="target_db" target_table="products" batch_size="50">
                     SELECT title, price, SKU FROM products WHERE id = {{product_id}};

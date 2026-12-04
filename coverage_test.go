@@ -110,31 +110,22 @@ func TestConfigElementAccessors(t *testing.T) {
 	if got := (&KVElement{OutputVar: "out"}).GetOutputVar(); got != "out" {
 		t.Errorf("KV output accessor = %q", got)
 	}
-	if got := (&KVElement{VarName: "fallback"}).GetOutputVar(); got != "fallback" {
-		t.Errorf("KV fallback output accessor = %q", got)
-	}
 	if got := (&KVBulkElement{OutputVar: "out"}).GetOutputVar(); got != "out" {
 		t.Errorf("KV bulk output accessor = %q", got)
-	}
-	if got := (&KVBulkElement{VarName: "fallback"}).GetOutputVar(); got != "fallback" {
-		t.Errorf("KV bulk fallback output accessor = %q", got)
 	}
 	if got := (&HtmlTemplateElement{OutputVar: "out"}).GetOutputVar(); got != "out" {
 		t.Errorf("HTML template output accessor = %q", got)
 	}
-	if got := (&HtmlTemplateElement{Var: "fallback"}).GetOutputVar(); got != "fallback" {
-		t.Errorf("HTML template fallback output accessor = %q", got)
-	}
 	if got := (&TemplateElement{OutputVar: "out"}).GetOutputVar(); got != "out" {
 		t.Errorf("template output accessor = %q", got)
 	}
-	if got := (&ExcelReadElement{Var: "fallback"}).GetOutputVar(); got != "fallback" {
-		t.Errorf("Excel read fallback output accessor = %q", got)
+	if got := (&ExcelReadElement{OutputVar: "output"}).GetOutputVar(); got != "output" {
+		t.Errorf("Excel read output accessor = %q", got)
 	}
-	if got := (&FileReadElement{Filename: "file", OutVar: "output"}).GetFilePath(); got != "file" {
+	if got := (&FileReadElement{Filename: "file"}).GetFilePath(); got != "file" {
 		t.Errorf("file read path accessor = %q", got)
 	}
-	if got := (&FileReadElement{Variable: "output"}).GetOutputVar(); got != "output" {
+	if got := (&FileReadElement{OutputVar: "output"}).GetOutputVar(); got != "output" {
 		t.Errorf("file read output accessor = %q", got)
 	}
 	if got := (&JsonPathElement{JSONPath: "$.name"}).GetJSONPath(); got != "$.name" {
@@ -149,19 +140,19 @@ func TestConfigElementAccessors(t *testing.T) {
 	if got := stripCDATAWrapper("not cdata"); got != "not cdata" {
 		t.Errorf("unchanged CDATA input = %q", got)
 	}
-	if got := (&XmlXPathElement{OutVar: "xml-output"}).GetOutputVar(); got != "xml-output" {
+	if got := (&XmlXPathElement{OutputVar: "xml-output"}).GetOutputVar(); got != "xml-output" {
 		t.Errorf("XML XPath output accessor = %q", got)
 	}
-	if got := (&JsonPathElement{OutVar: "json-output"}).GetOutputVar(); got != "json-output" {
+	if got := (&JsonPathElement{OutputVar: "json-output"}).GetOutputVar(); got != "json-output" {
 		t.Errorf("JSON path output accessor = %q", got)
 	}
-	if got := (&YamlPathElement{OutVar: "yaml-output"}).GetOutputVar(); got != "yaml-output" {
+	if got := (&YamlPathElement{OutputVar: "yaml-output"}).GetOutputVar(); got != "yaml-output" {
 		t.Errorf("YAML path output accessor = %q", got)
 	}
-	if got := (&FileSaveElement{Path: "path", Variable: "input"}).GetFilePath(); got != "path" {
+	if got := (&FileSaveElement{Path: "path", Var: "input"}).GetFilePath(); got != "path" {
 		t.Errorf("file save path accessor = %q", got)
 	}
-	if got := (&FileSaveElement{Variable: "input"}).GetInputVar(); got != "input" {
+	if got := (&FileSaveElement{Var: "input"}).GetInputVar(); got != "input" {
 		t.Errorf("file save input accessor = %q", got)
 	}
 	if got := (&JsonPathElement{Content: "  $.content  "}).GetJSONPath(); got != "$.content" {
@@ -173,7 +164,7 @@ func TestConfigElementAccessors(t *testing.T) {
 	if got := (&XmlXPathElement{Content: "  /root  "}).GetXPath(); got != "/root" {
 		t.Errorf("XML XPath content accessor = %q", got)
 	}
-	if got := (&HTTPClientElement{Variable: "body"}).GetOutputVariable(); got != "body" {
+	if got := (&HTTPClientElement{OutputVar: "body"}).GetOutputVariable(); got != "body" {
 		t.Errorf("HTTP output accessor = %q", got)
 	}
 	if got := (&HTTPClientElement{StatusVariable: "status"}).GetStatusCodeVariable(); got != "status" {
@@ -296,24 +287,24 @@ func TestParseXMLConfigNodeFamilies(t *testing.T) {
 		<preflight><sql id="preflight-sql">SELECT 1</sql></preflight>
 		<flow>
 			<kv db="db" operation="GET" key="k">body</kv>
-			<kv_bulk database="db" target_database="db" batch_size="2" var="source">scan</kv_bulk>
-			<assert var="count" equals="4" on_failure="continue">
+			<kv_bulk database="db" target_database="db" batch_size="2" input_variable="source">scan</kv_bulk>
+			<assert input_variable="count" equals="4" on_failure="continue">
 				<on_failure><script lang="go">println("failed")</script></on_failure>
 			</assert>
 			<sql database="db" timeout="1s">SELECT 1</sql>
 			<sql_bulk db="db" target_db="db" target_table="items" batch_size="2"
 				tablock="false" check_constraints="true" fire_triggers="true" keep_nulls="true">SELECT 1</sql_bulk>
-			<yaml_path var="yaml" yamlpath="$.name"/>
-			<json_path var="json" jsonpath="$.name"/>
-			<xml_xpath var="xml" xpath="/root"/>
+			<yaml_path input_variable="yaml" yamlpath="$.name"/>
+			<json_path input_variable="json" jsonpath="$.name"/>
+			<xml_xpath input_variable="xml" xpath="/root"/>
 			<excel_read file="in.xlsx" header="false"/>
 			<excel_write file="out.xlsx" db="db">SELECT 1</excel_write>
 			<file_save path="out.txt" append="true">content</file_save>
-			<file_read filename="in.txt" variable="input"/>
+			<file_read filename="in.txt" output_variable="input"/>
 			<html_template content="&lt;p&gt;{{.name}}&lt;/p&gt;"/>
 			<template name="text">hello</template>
 			<http_client url="https://example.test"/>
-			<script language="Lua" file_path="script.lua" var="code" output_var="output"><![CDATA[print("ok")]]></script>
+			<script language="Lua" file_path="script.lua" input_variable="code" output_variable="output"><![CDATA[print("ok")]]></script>
 			<group name="group" condition="ready" if_equals="yes" transaction="true" session="true" db="db" timeout="2s">
 				<script lang="go">println("group")</script>
 			</group>
@@ -376,7 +367,7 @@ func TestExecuteTextTemplateNodePaths(t *testing.T) {
 	}
 	results = nil
 	if failed := executor.executeTemplateNode(context.Background(), TemplateElement{
-		ID: "file", File: path, Var: "file-result", Mode: "summary",
+		ID: "file", File: path, OutputVar: "file-result", Mode: "summary",
 	}, &results); failed {
 		t.Fatalf("file template failed: %#v", results)
 	}
@@ -451,9 +442,9 @@ func TestExecuteFileNodesPaths(t *testing.T) {
 		}
 	}
 	for _, elem := range []FileReadElement{
-		{ID: "missing-path", Var: "output"},
+		{ID: "missing-path", OutputVar: "output"},
 		{ID: "missing-output", File: path},
-		{ID: "missing-file", File: filepath.Join(t.TempDir(), "missing"), Var: "output"},
+		{ID: "missing-file", File: filepath.Join(t.TempDir(), "missing"), OutputVar: "output"},
 	} {
 		results = nil
 		if failed := executor.executeFileReadNode(context.Background(), elem, &results); !failed {
@@ -473,7 +464,7 @@ func TestExecuteStructuredDataPathModesAndErrors(t *testing.T) {
 
 	for _, elem := range []XmlXPathElement{
 		{ID: "xml-text", Var: "xml", XPath: "//item", OutputVar: "xml-text"},
-		{ID: "xml-markup", Var: "xml", XPath: "//item", Mode: "xml", OutVar: "xml-markup"},
+		{ID: "xml-markup", Var: "xml", XPath: "//item", Mode: "xml", OutputVar: "xml-markup"},
 		{ID: "xml-array", Var: "xml", XPath: "//item", Mode: "json_array", OutputVar: "xml-array"},
 	} {
 		var results []ScriptResult
@@ -709,7 +700,7 @@ func TestExecuteHTMLTemplateNodePaths(t *testing.T) {
 	}
 	results = nil
 	if failed := executor.executeHtmlTemplateNode(context.Background(), HtmlTemplateElement{
-		ID: "file", File: templatePath, Var: "from_file", Mode: "summary",
+		ID: "file", File: templatePath, OutputVar: "from_file", Mode: "summary",
 	}, &results); failed {
 		t.Fatalf("file template failed: %#v", results)
 	}
@@ -833,7 +824,7 @@ func TestValidateASTNodeKinds(t *testing.T) {
 		{Kind: NodeForEach, GroupID: "foreach", ForEachScript: &ScriptItem{DBName: "db"}, Children: []PipelineNode{{Kind: NodeScript, Script: &ScriptItem{Code: "run"}}}},
 		{Kind: NodeWhile, GroupID: "while", IfVar: "value", Children: []PipelineNode{{Kind: NodeScript, Script: &ScriptItem{Code: "run"}}}},
 		{Kind: NodeFileSave, FileSave: &FileSaveElement{ID: "save", File: "file"}},
-		{Kind: NodeFileRead, FileRead: &FileReadElement{ID: "read", File: "file", Var: "output"}},
+		{Kind: NodeFileRead, FileRead: &FileReadElement{ID: "read", File: "file", OutputVar: "output"}},
 		{Kind: NodeExcelRead, ExcelRead: &ExcelReadElement{ID: "excel-read", File: "file"}},
 		{Kind: NodeExcelWrite, ExcelWrite: &ExcelWriteElement{ID: "excel-write", File: "file", DBName: "db"}},
 		{Kind: NodeTemplate, Template: &TemplateElement{ID: "template", Content: "text"}},

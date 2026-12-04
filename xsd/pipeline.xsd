@@ -450,30 +450,15 @@
                         <xs:documentation>Alias for value.</xs:documentation>
                     </xs:annotation>
                 </xs:attribute>
-                <xs:attribute name="var" type="xs:string" use="optional">
+                <xs:attribute name="input_variable" type="xs:string" use="optional">
                     <xs:annotation>
                         <xs:documentation>Input variable containing dynamic command DSL text.</xs:documentation>
                     </xs:annotation>
                 </xs:attribute>
-                <xs:attribute name="variable" type="xs:string" use="optional">
-                    <xs:annotation>
-                        <xs:documentation>Alias for var.</xs:documentation>
-                    </xs:annotation>
-                </xs:attribute>
-                <xs:attribute name="output_var" type="xs:string" use="optional">
+                <xs:attribute name="output_variable" type="xs:string" use="optional">
                     <xs:annotation>
                         <xs:documentation>Variable name that stores retrieved values or execution
                             output.</xs:documentation>
-                    </xs:annotation>
-                </xs:attribute>
-                <xs:attribute name="output_variable" type="xs:string" use="optional">
-                    <xs:annotation>
-                        <xs:documentation>Alias for output_var.</xs:documentation>
-                    </xs:annotation>
-                </xs:attribute>
-                <xs:attribute name="out_var" type="xs:string" use="optional">
-                    <xs:annotation>
-                        <xs:documentation>Alias for output_var.</xs:documentation>
                     </xs:annotation>
                 </xs:attribute>
                 <xs:attribute name="description" type="xs:string" use="optional">
@@ -544,30 +529,15 @@
                             (defaults to 10,000).</xs:documentation>
                     </xs:annotation>
                 </xs:attribute>
-                <xs:attribute name="var" type="xs:string" use="optional">
+                <xs:attribute name="input_variable" type="xs:string" use="optional">
                     <xs:annotation>
                         <xs:documentation>Variable containing the source extraction SQL query
                             string.</xs:documentation>
                     </xs:annotation>
                 </xs:attribute>
-                <xs:attribute name="variable" type="xs:string" use="optional">
-                    <xs:annotation>
-                        <xs:documentation>Alias for var.</xs:documentation>
-                    </xs:annotation>
-                </xs:attribute>
-                <xs:attribute name="output_var" type="xs:string" use="optional">
-                    <xs:annotation>
-                        <xs:documentation>Variable that receives the count of written records.</xs:documentation>
-                    </xs:annotation>
-                </xs:attribute>
                 <xs:attribute name="output_variable" type="xs:string" use="optional">
                     <xs:annotation>
-                        <xs:documentation>Alias for output_var.</xs:documentation>
-                    </xs:annotation>
-                </xs:attribute>
-                <xs:attribute name="out_var" type="xs:string" use="optional">
-                    <xs:annotation>
-                        <xs:documentation>Alias for output_var.</xs:documentation>
+                        <xs:documentation>Variable that receives the count of written records.</xs:documentation>
                     </xs:annotation>
                 </xs:attribute>
                 <xs:attribute name="description" type="xs:string" use="optional">
@@ -605,7 +575,7 @@
                 <xs:documentation>Unique step identifier.</xs:documentation>
             </xs:annotation>
         </xs:attribute>
-        <xs:attribute name="var" type="xs:string" use="required">
+        <xs:attribute name="input_variable" type="xs:string" use="required">
             <xs:annotation>
                 <xs:documentation>Variable name or expression evaluated for condition checking.</xs:documentation>
             </xs:annotation>
@@ -636,14 +606,14 @@
                     (logs and continues), or set_var.</xs:documentation>
             </xs:annotation>
         </xs:attribute>
-        <xs:attribute name="fail_var" type="xs:string" use="optional">
+        <xs:attribute name="output_variable" type="xs:string" use="optional">
             <xs:annotation>
                 <xs:documentation>Variable set when assertion fails.</xs:documentation>
             </xs:annotation>
         </xs:attribute>
         <xs:attribute name="fail_val" type="xs:string" use="optional" default="true">
             <xs:annotation>
-                <xs:documentation>Value assigned to fail_var on failure (defaults to true).</xs:documentation>
+                <xs:documentation>Value assigned to output_variable on failure (defaults to true).</xs:documentation>
             </xs:annotation>
         </xs:attribute>
         <xs:attribute name="description" type="xs:string" use="optional">
@@ -658,7 +628,7 @@
         <xs:annotation>
             <xs:documentation>Executes dynamic code in Go, Lua, Shell, PowerShell, Bash, or .NET
                 Script (CSX). Supports inline code (including &lt;![CDATA[...]]&gt; blocks),
-                external files via file_path, or dynamic variables via variable/var.</xs:documentation>
+                external files via file_path, or dynamic variables via input_variable.</xs:documentation>
         </xs:annotation>
         <xs:simpleContent>
             <xs:extension base="xs:string">
@@ -716,29 +686,14 @@
                         <xs:documentation>Alias for file_path.</xs:documentation>
                     </xs:annotation>
                 </xs:attribute>
-                <xs:attribute name="variable" type="xs:string" use="optional">
+                <xs:attribute name="input_variable" type="xs:string" use="optional">
                     <xs:annotation>
                         <xs:documentation>Variable providing script body dynamically.</xs:documentation>
                     </xs:annotation>
                 </xs:attribute>
-                <xs:attribute name="var" type="xs:string" use="optional">
-                    <xs:annotation>
-                        <xs:documentation>Alias for variable.</xs:documentation>
-                    </xs:annotation>
-                </xs:attribute>
-                <xs:attribute name="output_var" type="xs:string" use="optional">
-                    <xs:annotation>
-                        <xs:documentation>Variable receiving stdout/stderr output.</xs:documentation>
-                    </xs:annotation>
-                </xs:attribute>
                 <xs:attribute name="output_variable" type="xs:string" use="optional">
                     <xs:annotation>
-                        <xs:documentation>Alias for output_var.</xs:documentation>
-                    </xs:annotation>
-                </xs:attribute>
-                <xs:attribute name="out_var" type="xs:string" use="optional">
-                    <xs:annotation>
-                        <xs:documentation>Alias for output_var.</xs:documentation>
+                        <xs:documentation>Variable receiving stdout/stderr output.</xs:documentation>
                     </xs:annotation>
                 </xs:attribute>
                 <xs:attribute name="description" type="xs:string" use="optional">
@@ -807,29 +762,9 @@
                         <xs:documentation>Content-Type request header (e.g., application/json).</xs:documentation>
                     </xs:annotation>
                 </xs:attribute>
-                <xs:attribute name="var" type="xs:string" use="optional">
-                    <xs:annotation>
-                        <xs:documentation>Variable receiving response body text.</xs:documentation>
-                    </xs:annotation>
-                </xs:attribute>
-                <xs:attribute name="variable" type="xs:string" use="optional">
-                    <xs:annotation>
-                        <xs:documentation>Alias for var.</xs:documentation>
-                    </xs:annotation>
-                </xs:attribute>
-                <xs:attribute name="output_var" type="xs:string" use="optional">
-                    <xs:annotation>
-                        <xs:documentation>Alias for var.</xs:documentation>
-                    </xs:annotation>
-                </xs:attribute>
                 <xs:attribute name="output_variable" type="xs:string" use="optional">
                     <xs:annotation>
-                        <xs:documentation>Alias for var.</xs:documentation>
-                    </xs:annotation>
-                </xs:attribute>
-                <xs:attribute name="out_var" type="xs:string" use="optional">
-                    <xs:annotation>
-                        <xs:documentation>Alias for var.</xs:documentation>
+                        <xs:documentation>Variable receiving response body text.</xs:documentation>
                     </xs:annotation>
                 </xs:attribute>
                 <xs:attribute name="status_code_var" type="xs:string" use="optional">
@@ -994,14 +929,9 @@
                         <xs:documentation>Alias for id.</xs:documentation>
                     </xs:annotation>
                 </xs:attribute>
-                <xs:attribute name="var" type="xs:string" use="optional">
+                <xs:attribute name="input_variable" type="xs:string" use="optional">
                     <xs:annotation>
                         <xs:documentation>Variable evaluated before executing child steps.</xs:documentation>
-                    </xs:annotation>
-                </xs:attribute>
-                <xs:attribute name="if_var" type="xs:string" use="optional">
-                    <xs:annotation>
-                        <xs:documentation>Alias for var.</xs:documentation>
                     </xs:annotation>
                 </xs:attribute>
                 <xs:attribute name="equals" type="xs:string" use="optional">
@@ -1175,14 +1105,9 @@
                 <xs:documentation>Unique step identifier.</xs:documentation>
             </xs:annotation>
         </xs:attribute>
-        <xs:attribute name="var" type="xs:string" use="optional">
+        <xs:attribute name="input_variable" type="xs:string" use="optional">
             <xs:annotation>
                 <xs:documentation>Variable evaluated for branch execution.</xs:documentation>
-            </xs:annotation>
-        </xs:attribute>
-        <xs:attribute name="if_var" type="xs:string" use="optional">
-            <xs:annotation>
-                <xs:documentation>Alias for var.</xs:documentation>
             </xs:annotation>
         </xs:attribute>
         <xs:attribute name="equals" type="xs:string" use="optional">
@@ -1232,7 +1157,7 @@
         <xs:annotation>
             <xs:documentation>Executes child nodes for each record returned by the driver SQL query,
                 mapping columns to variables. The driver query can be supplied as inline SQL text
-                inside the element body or via the var / variable attribute.</xs:documentation>
+                inside the element body or via the input_variable attribute.</xs:documentation>
         </xs:annotation>
         <xs:sequence>
             <xs:choice minOccurs="0" maxOccurs="unbounded">
@@ -1286,14 +1211,9 @@
                 <xs:documentation>Alias for db.</xs:documentation>
             </xs:annotation>
         </xs:attribute>
-        <xs:attribute name="variable" type="xs:string" use="optional">
+        <xs:attribute name="input_variable" type="xs:string" use="optional">
             <xs:annotation>
                 <xs:documentation>Variable containing the driver query text.</xs:documentation>
-            </xs:annotation>
-        </xs:attribute>
-        <xs:attribute name="var" type="xs:string" use="optional">
-            <xs:annotation>
-                <xs:documentation>Alias for variable.</xs:documentation>
             </xs:annotation>
         </xs:attribute>
         <xs:attribute name="buffer" type="xs:boolean" use="optional" default="false">
@@ -1333,14 +1253,9 @@
                         <xs:documentation>Unique step identifier.</xs:documentation>
                     </xs:annotation>
                 </xs:attribute>
-                <xs:attribute name="var" type="xs:string" use="optional">
+                <xs:attribute name="input_variable" type="xs:string" use="optional">
                     <xs:annotation>
                         <xs:documentation>Variable evaluated before each iteration.</xs:documentation>
-                    </xs:annotation>
-                </xs:attribute>
-                <xs:attribute name="if_var" type="xs:string" use="optional">
-                    <xs:annotation>
-                        <xs:documentation>Alias for var.</xs:documentation>
                     </xs:annotation>
                 </xs:attribute>
                 <xs:attribute name="equals" type="xs:string" use="optional">
@@ -1426,7 +1341,7 @@
                         <xs:documentation>Template engine (defaults to text).</xs:documentation>
                     </xs:annotation>
                 </xs:attribute>
-                <xs:attribute name="var" type="xs:string" use="optional">
+                <xs:attribute name="output_variable" type="xs:string" use="optional">
                     <xs:annotation>
                         <xs:documentation>Variable that receives rendered string output.</xs:documentation>
                     </xs:annotation>
@@ -1434,11 +1349,6 @@
                 <xs:attribute name="mode" type="xs:string" use="optional" default="text">
                     <xs:annotation>
                         <xs:documentation>Output logging mode: text or summary.</xs:documentation>
-                    </xs:annotation>
-                </xs:attribute>
-                <xs:attribute name="output_var" type="xs:string" use="optional">
-                    <xs:annotation>
-                        <xs:documentation>Alias for var.</xs:documentation>
                     </xs:annotation>
                 </xs:attribute>
                 <xs:attribute name="description" type="xs:string" use="optional">
@@ -1478,7 +1388,7 @@
                         <xs:documentation>Template engine type (defaults to html).</xs:documentation>
                     </xs:annotation>
                 </xs:attribute>
-                <xs:attribute name="var" type="xs:string" use="optional">
+                <xs:attribute name="output_variable" type="xs:string" use="optional">
                     <xs:annotation>
                         <xs:documentation>Variable receiving rendered HTML output.</xs:documentation>
                     </xs:annotation>
@@ -1486,11 +1396,6 @@
                 <xs:attribute name="mode" type="xs:string" use="optional" default="text">
                     <xs:annotation>
                         <xs:documentation>Output logging mode: text or summary.</xs:documentation>
-                    </xs:annotation>
-                </xs:attribute>
-                <xs:attribute name="output_var" type="xs:string" use="optional">
-                    <xs:annotation>
-                        <xs:documentation>Alias for var.</xs:documentation>
                     </xs:annotation>
                 </xs:attribute>
                 <xs:attribute name="description" type="xs:string" use="optional">
@@ -1529,14 +1434,9 @@
                         <xs:documentation>Alias for file.</xs:documentation>
                     </xs:annotation>
                 </xs:attribute>
-                <xs:attribute name="var" type="xs:string" use="optional">
+                <xs:attribute name="input_variable" type="xs:string" use="optional">
                     <xs:annotation>
                         <xs:documentation>Variable containing text payload to write.</xs:documentation>
-                    </xs:annotation>
-                </xs:attribute>
-                <xs:attribute name="variable" type="xs:string" use="optional">
-                    <xs:annotation>
-                        <xs:documentation>Alias for var.</xs:documentation>
                     </xs:annotation>
                 </xs:attribute>
                 <xs:attribute name="append" type="xs:boolean" use="optional" default="false">
@@ -1580,29 +1480,9 @@
                         <xs:documentation>Alias for file.</xs:documentation>
                     </xs:annotation>
                 </xs:attribute>
-                <xs:attribute name="var" type="xs:string" use="optional">
-                    <xs:annotation>
-                        <xs:documentation>Variable name that stores file contents.</xs:documentation>
-                    </xs:annotation>
-                </xs:attribute>
-                <xs:attribute name="variable" type="xs:string" use="optional">
-                    <xs:annotation>
-                        <xs:documentation>Alias for var.</xs:documentation>
-                    </xs:annotation>
-                </xs:attribute>
-                <xs:attribute name="output_var" type="xs:string" use="optional">
-                    <xs:annotation>
-                        <xs:documentation>Alias for var.</xs:documentation>
-                    </xs:annotation>
-                </xs:attribute>
                 <xs:attribute name="output_variable" type="xs:string" use="optional">
                     <xs:annotation>
-                        <xs:documentation>Alias for var.</xs:documentation>
-                    </xs:annotation>
-                </xs:attribute>
-                <xs:attribute name="out_var" type="xs:string" use="optional">
-                    <xs:annotation>
-                        <xs:documentation>Alias for var.</xs:documentation>
+                        <xs:documentation>Variable name that stores file contents.</xs:documentation>
                     </xs:annotation>
                 </xs:attribute>
                 <xs:attribute name="description" type="xs:string" use="optional">
@@ -1639,14 +1519,9 @@
                 <xs:documentation>Specifies if the first row contains column header keys.</xs:documentation>
             </xs:annotation>
         </xs:attribute>
-        <xs:attribute name="var" type="xs:string" use="optional">
+        <xs:attribute name="output_variable" type="xs:string" use="optional">
             <xs:annotation>
                 <xs:documentation>Variable receiving extracted JSON record string.</xs:documentation>
-            </xs:annotation>
-        </xs:attribute>
-        <xs:attribute name="output_var" type="xs:string" use="optional">
-            <xs:annotation>
-                <xs:documentation>Alias for var.</xs:documentation>
             </xs:annotation>
         </xs:attribute>
         <xs:attribute name="description" type="xs:string" use="optional">
@@ -1687,7 +1562,7 @@
                         <xs:documentation>Alias for db.</xs:documentation>
                     </xs:annotation>
                 </xs:attribute>
-                <xs:attribute name="var" type="xs:string" use="optional">
+                <xs:attribute name="input_variable" type="xs:string" use="optional">
                     <xs:annotation>
                         <xs:documentation>Variable containing the SQL query to execute.</xs:documentation>
                     </xs:annotation>
@@ -1716,7 +1591,7 @@
                 <xs:documentation>Source XML file path.</xs:documentation>
             </xs:annotation>
         </xs:attribute>
-        <xs:attribute name="var" type="xs:string" use="optional">
+        <xs:attribute name="input_variable" type="xs:string" use="optional">
             <xs:annotation>
                 <xs:documentation>Variable containing raw XML source.</xs:documentation>
             </xs:annotation>
@@ -1731,7 +1606,7 @@
                 <xs:documentation>Output formatting: text, xml, or json_array.</xs:documentation>
             </xs:annotation>
         </xs:attribute>
-        <xs:attribute name="output_var" type="xs:string" use="required">
+        <xs:attribute name="output_variable" type="xs:string" use="required">
             <xs:annotation>
                 <xs:documentation>Variable receiving XPath evaluation results.</xs:documentation>
             </xs:annotation>
@@ -1760,7 +1635,7 @@
                         <xs:documentation>Source JSON file path.</xs:documentation>
                     </xs:annotation>
                 </xs:attribute>
-                <xs:attribute name="var" type="xs:string" use="optional">
+                <xs:attribute name="input_variable" type="xs:string" use="optional">
                     <xs:annotation>
                         <xs:documentation>Variable containing raw JSON source string.</xs:documentation>
                     </xs:annotation>
@@ -1780,14 +1655,9 @@
                         <xs:documentation>Output formatting: value (scalar), json, or json_array.</xs:documentation>
                     </xs:annotation>
                 </xs:attribute>
-                <xs:attribute name="output_var" type="xs:string" use="optional">
+                <xs:attribute name="output_variable" type="xs:string" use="optional">
                     <xs:annotation>
                         <xs:documentation>Variable receiving extracted results.</xs:documentation>
-                    </xs:annotation>
-                </xs:attribute>
-                <xs:attribute name="out_var" type="xs:string" use="optional">
-                    <xs:annotation>
-                        <xs:documentation>Alias for output_var.</xs:documentation>
                     </xs:annotation>
                 </xs:attribute>
                 <xs:attribute name="description" type="xs:string" use="optional">
@@ -1816,7 +1686,7 @@
                         <xs:documentation>Source YAML file path.</xs:documentation>
                     </xs:annotation>
                 </xs:attribute>
-                <xs:attribute name="var" type="xs:string" use="optional">
+                <xs:attribute name="input_variable" type="xs:string" use="optional">
                     <xs:annotation>
                         <xs:documentation>Variable containing raw YAML source string.</xs:documentation>
                     </xs:annotation>
@@ -1836,14 +1706,9 @@
                         <xs:documentation>Output mode: value, json, json_array, or yaml.</xs:documentation>
                     </xs:annotation>
                 </xs:attribute>
-                <xs:attribute name="output_var" type="xs:string" use="optional">
+                <xs:attribute name="output_variable" type="xs:string" use="optional">
                     <xs:annotation>
                         <xs:documentation>Variable receiving path evaluation results.</xs:documentation>
-                    </xs:annotation>
-                </xs:attribute>
-                <xs:attribute name="out_var" type="xs:string" use="optional">
-                    <xs:annotation>
-                        <xs:documentation>Alias for output_var.</xs:documentation>
                     </xs:annotation>
                 </xs:attribute>
                 <xs:attribute name="description" type="xs:string" use="optional">
@@ -1878,29 +1743,14 @@
                         <xs:documentation>Alias for db.</xs:documentation>
                     </xs:annotation>
                 </xs:attribute>
-                <xs:attribute name="var" type="xs:string" use="optional">
+                <xs:attribute name="input_variable" type="xs:string" use="optional">
                     <xs:annotation>
                         <xs:documentation>Variable providing SQL query text.</xs:documentation>
                     </xs:annotation>
                 </xs:attribute>
-                <xs:attribute name="variable" type="xs:string" use="optional">
-                    <xs:annotation>
-                        <xs:documentation>Alias for var.</xs:documentation>
-                    </xs:annotation>
-                </xs:attribute>
-                <xs:attribute name="output_var" type="xs:string" use="optional">
-                    <xs:annotation>
-                        <xs:documentation>Variable receiving output logs or affected row counts.</xs:documentation>
-                    </xs:annotation>
-                </xs:attribute>
                 <xs:attribute name="output_variable" type="xs:string" use="optional">
                     <xs:annotation>
-                        <xs:documentation>Alias for output_var.</xs:documentation>
-                    </xs:annotation>
-                </xs:attribute>
-                <xs:attribute name="out_var" type="xs:string" use="optional">
-                    <xs:annotation>
-                        <xs:documentation>Alias for output_var.</xs:documentation>
+                        <xs:documentation>Variable receiving output logs or affected row counts.</xs:documentation>
                     </xs:annotation>
                 </xs:attribute>
                 <xs:attribute name="timeout" type="xs:string" use="optional">
@@ -1963,29 +1813,14 @@
                         <xs:documentation>Batch size per commit chunk (defaults to 10,000).</xs:documentation>
                     </xs:annotation>
                 </xs:attribute>
-                <xs:attribute name="var" type="xs:string" use="optional">
+                <xs:attribute name="input_variable" type="xs:string" use="optional">
                     <xs:annotation>
                         <xs:documentation>Variable supplying source query string.</xs:documentation>
                     </xs:annotation>
                 </xs:attribute>
-                <xs:attribute name="variable" type="xs:string" use="optional">
-                    <xs:annotation>
-                        <xs:documentation>Alias for var.</xs:documentation>
-                    </xs:annotation>
-                </xs:attribute>
-                <xs:attribute name="output_var" type="xs:string" use="optional">
-                    <xs:annotation>
-                        <xs:documentation>Variable receiving total streamed row count.</xs:documentation>
-                    </xs:annotation>
-                </xs:attribute>
                 <xs:attribute name="output_variable" type="xs:string" use="optional">
                     <xs:annotation>
-                        <xs:documentation>Alias for output_var.</xs:documentation>
-                    </xs:annotation>
-                </xs:attribute>
-                <xs:attribute name="out_var" type="xs:string" use="optional">
-                    <xs:annotation>
-                        <xs:documentation>Alias for output_var.</xs:documentation>
+                        <xs:documentation>Variable receiving total streamed row count.</xs:documentation>
                     </xs:annotation>
                 </xs:attribute>
                 <xs:attribute name="tablock" type="xs:boolean" use="optional" default="true">
@@ -2068,8 +1903,7 @@
                 <xs:attribute name="file" type="xs:string" use="optional" />
                 <xs:attribute name="overwrite" type="xs:boolean" use="optional" default="true" />
                 <xs:attribute name="recursive" type="xs:boolean" use="optional" default="false" />
-                <xs:attribute name="output_var" type="xs:string" use="optional" />
-                <xs:attribute name="out_var" type="xs:string" use="optional" />
+                <xs:attribute name="output_variable" type="xs:string" use="optional" />
                 <xs:attribute name="timeout" type="xs:string" use="optional" />
                 <xs:attribute name="description" type="xs:string" use="optional" />
                 <xs:attributeGroup ref="RetryAttributes" />
@@ -2109,8 +1943,7 @@
                 <xs:attribute name="wait" type="xs:boolean" use="optional" default="true" />
                 <xs:attribute name="poll_interval" type="xs:string" use="optional" default="3s" />
                 <xs:attribute name="timeout" type="xs:string" use="optional" default="30m" />
-                <xs:attribute name="output_var" type="xs:string" use="optional" />
-                <xs:attribute name="out_var" type="xs:string" use="optional" />
+                <xs:attribute name="output_variable" type="xs:string" use="optional" />
                 <xs:attribute name="job_id_var" type="xs:string" use="optional" />
                 <xs:attribute name="app_id_var" type="xs:string" use="optional" />
                 <xs:attribute name="description" type="xs:string" use="optional" />

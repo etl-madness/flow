@@ -35,9 +35,9 @@ For embedded stores like `bbolt`, pass the target file path in `connection_strin
           xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
 
 <databases>
-    <database 
-        name="local_cache" 
-        driver="bbolt" 
+    <database
+        name="local_cache"
+        driver="bbolt"
         connection_string="./data/app_cache.db" />
 </databases>
 </pipeline>
@@ -47,9 +47,9 @@ For embedded stores like `bbolt`, pass the target file path in `connection_strin
 <pipeline xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
           xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
 <databases>
-    <database 
-        name="redis_store" 
-        driver="redis" 
+    <database
+        name="redis_store"
+        driver="redis"
         connection_string="redis://:secret_pass@127.0.0.1:6379/0" />
 </databases>
 </pipeline>
@@ -67,10 +67,10 @@ Executes point reads, writes, deletions, or range scans against a target bucket/
 |op|No|*|Operation type: get, put/set, delete/del, scan/list.|
 |key|No|*|Target record key.|
 |value|No|*|Record value payload for write operations.|
-|var|No|—|Environment variable containing a dynamic DSL string.|
-|output_var|No|LAST_OUTPUT|Variable that receives the command output or value.|
+|input_variable|No|—|Environment variable containing a dynamic DSL string.|
+|output_variable|No|LAST_OUTPUT|Variable that receives the command output or value.|
 * Note: Operations, keys, and values can be defined via XML attributes or inline body DSL text.
-  
+
 ### Result Formatting
 
 `<kv>` returns standard result logs compatible with `<sql>` execution observability:
@@ -86,7 +86,7 @@ Streams data sets directly between relational SQL queries and Key-Value buckets.
 |target_db|No|db|Destination database connection handle (KV or SQL).|
 |target_bucket|No|—|Target KV bucket or namespace receiving streamed records.|
 |batch_size|No|10000|Number of key-value pairs written per commit chunk.|
-|output_var|No|—|Variable receiving the total count of transferred records.|
+|output_variable|No|—|Variable receiving the total count of transferred records.|
 
 * Note: Bulk operations are optimized for high-throughput data transfer between SQL and KV stores.
 * Note: The `target_db` and `target_bucket` attributes must be correctly specified to ensure successful data transfer.
@@ -110,23 +110,23 @@ Streams data sets directly between relational SQL queries and Key-Value buckets.
 
     <flow>
         <!-- Write record to "user_sessions" bucket -->
-        <kv id="write_session" 
-            db="embedded_store" 
-            bucket="user_sessions" 
-            op="put" 
-            key="{{USER_ID}}" 
+        <kv id="write_session"
+            db="embedded_store"
+            bucket="user_sessions"
+            op="put"
+            key="{{USER_ID}}"
             value="{{USER_DATA}}" />
 
         <!-- Read record from "user_sessions" bucket into variable "RETRIEVED_SESSION" -->
-        <kv id="read_session" 
-            db="embedded_store" 
-            bucket="user_sessions" 
-            op="get" 
-            key="{{USER_ID}}" 
-            output_var="RETRIEVED_SESSION" />
+        <kv id="read_session"
+            db="embedded_store"
+            bucket="user_sessions"
+            op="get"
+            key="{{USER_ID}}"
+            output_variable="RETRIEVED_SESSION" />
 
         <!-- Output assertion -->
-        <assert id="check_session" var="RETRIEVED_SESSION" operator="ne" value="" />
+        <assert id="check_session" input_variable="RETRIEVED_SESSION" operator="ne" value="" />
     </flow>
 </pipeline>
 ```
@@ -143,7 +143,7 @@ You can supply key-value commands using inline text body instead of XML attribut
     </kv>
 
     <!-- Inline GET command -->
-    <kv id="inline_read" db="embedded_store" bucket="config" output_var="SYS_STATUS">
+    <kv id="inline_read" db="embedded_store" bucket="config" output_variable="SYS_STATUS">
         GET system_status
     </kv>
     </flow>
@@ -157,12 +157,12 @@ You can supply key-value commands using inline text body instead of XML attribut
           xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
     <flow>
         <!-- Scan all keys starting with 'usr_' in the 'accounts' bucket -->
-        <kv id="scan_users" 
-            db="embedded_store" 
-            bucket="accounts" 
-            op="scan" 
-            key="usr_" 
-            output_var="USER_LIST" />
+        <kv id="scan_users"
+            db="embedded_store"
+            bucket="accounts"
+            op="scan"
+            key="usr_"
+            output_variable="USER_LIST" />
     </flow>
 </pipeline>
 ```
@@ -181,27 +181,27 @@ Stream 100,000+ user records directly from PostgreSQL into a local bbolt embedde
 
     <flow>
         <!-- The SQL query MUST return at least 2 columns: Column 1 = Key, Column 2 = Value -->
-        <kv_bulk id="cache_user_tokens" 
-                 db="postgres_db" 
-                 target_db="cache_db" 
-                 target_bucket="tokens" 
-                 batch_size="5000" 
-                 output_var="COPIED_COUNT">
-            SELECT 
-                user_id AS key, 
-                auth_token AS value 
-            FROM active_user_tokens 
+        <kv_bulk id="cache_user_tokens"
+                 db="postgres_db"
+                 target_db="cache_db"
+                 target_bucket="tokens"
+                 batch_size="5000"
+                 output_variable="COPIED_COUNT">
+            SELECT
+                user_id AS key,
+                auth_token AS value
+            FROM active_user_tokens
             WHERE is_valid = true
         </kv_bulk>
 
-        <assert id="verify_bulk_transfer" var="COPIED_COUNT" operator="ne" value="0" />
+        <assert id="verify_bulk_transfer" input_variable="COPIED_COUNT" operator="ne" value="0" />
     </flow>
 </pipeline>
 ```
 
 ## Observability & Error Handling
 
-All <kv> and <kv_bulk> operations emit lifecycle telemetry events captured by standard observers and event sinks:  
+All <kv> and <kv_bulk> operations emit lifecycle telemetry events captured by standard observers and event sinks:
 * Attempt Tracking: Execution start/finish duration, row count metrics (read, written, affected), and attempt status (succeeded, failed, canceled).
 * Error Classification: File lock errors, invalid buckets, missing connection handles, or network disconnects are mapped to standard ErrorClass definitions (e.g., ErrorClassFileSystem, ErrorClassDatabase).
 * Redaction: Sensitive keys or value strings matching security patterns are masked in error outputs.

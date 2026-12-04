@@ -15,50 +15,11 @@ func TestGetOutputVariable(t *testing.T) {
 		expected string
 	}{
 		{
-			name: "Var only",
+			name: "Output variable",
 			elem: HTTPClientElement{
-				Var: "v1",
+				OutputVar: "v1",
 			},
 			expected: "v1",
-		},
-		{
-			name: "Var priority over Variable",
-			elem: HTTPClientElement{
-				Var:      "v1",
-				Variable: "v2",
-			},
-			expected: "v1",
-		},
-		{
-			name: "Variable priority over OutputVar",
-			elem: HTTPClientElement{
-				Variable:  "v2",
-				OutputVar: "v3",
-			},
-			expected: "v2",
-		},
-		{
-			name: "OutputVar priority over OutputVariable",
-			elem: HTTPClientElement{
-				OutputVar:      "v3",
-				OutputVariable: "v4",
-			},
-			expected: "v3",
-		},
-		{
-			name: "OutputVariable priority over OutVar",
-			elem: HTTPClientElement{
-				OutputVariable: "v4",
-				OutVar:         "v5",
-			},
-			expected: "v4",
-		},
-		{
-			name: "OutVar only",
-			elem: HTTPClientElement{
-				OutVar: "v5",
-			},
-			expected: "v5",
 		},
 		{
 			name:     "Empty",

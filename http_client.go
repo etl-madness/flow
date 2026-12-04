@@ -30,11 +30,7 @@ type HTTPClientElement struct {
 	ContentType string `xml:"content_type,attr"`
 
 	// Variable Output Assignments
-	Var            string `xml:"var,attr"`
-	Variable       string `xml:"variable,attr"`
-	OutputVar      string `xml:"output_var,attr"`
-	OutputVariable string `xml:"output_variable,attr"`
-	OutVar         string `xml:"out_var,attr"`
+	OutputVar string `xml:"output_variable,attr"`
 
 	StatusCodeVar      string `xml:"status_code_var,attr"`
 	StatusCodeVariable string `xml:"status_code_variable,attr"`
@@ -402,12 +398,7 @@ func parseTLSVersion(v string) uint16 {
 
 // Helper methods to identify target output variables
 func (e *HTTPClientElement) GetOutputVariable() string {
-	for _, v := range []string{e.Var, e.Variable, e.OutputVar, e.OutputVariable, e.OutVar} {
-		if v != "" {
-			return v
-		}
-	}
-	return ""
+	return e.OutputVar
 }
 
 func (e *HTTPClientElement) GetStatusCodeVariable() string {

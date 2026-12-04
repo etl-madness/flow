@@ -403,7 +403,7 @@ func TestBoltKVOperations(t *testing.T) {
 			<kv id="bolt_put" db="bolt_store" bucket="users" op="put" key="user:101" value="Alice" />
 
 			<!-- 2. Attribute-based GET -->
-			<kv id="bolt_get" db="bolt_store" bucket="users" op="get" key="user:101" output_var="alice_val" />
+			<kv id="bolt_get" db="bolt_store" bucket="users" op="get" key="user:101" output_variable="alice_val" />
 
 			<!-- 3. Inline DSL SET -->
 			<kv id="bolt_inline_set" db="bolt_store" bucket="users">
@@ -411,26 +411,26 @@ func TestBoltKVOperations(t *testing.T) {
 			</kv>
 
 			<!-- 4. Inline DSL GET -->
-			<kv id="bolt_inline_get" db="bolt_store" bucket="users" output_var="bob_val">
+			<kv id="bolt_inline_get" db="bolt_store" bucket="users" output_variable="bob_val">
 				get user:102
 			</kv>
 
 			<!-- 5. Scan operation -->
-			<kv id="bolt_scan" db="bolt_store" bucket="users" op="scan" key="user:" output_var="users_scan" />
+			<kv id="bolt_scan" db="bolt_store" bucket="users" op="scan" key="user:" output_variable="users_scan" />
 
 			<!-- 6. Delete operation -->
 			<kv id="bolt_del" db="bolt_store" bucket="users" op="delete" key="user:101" />
 
 			<!-- 7. Verify deletion with GET -->
-			<kv id="bolt_get_deleted" db="bolt_store" bucket="users" op="get" key="user:101" output_var="deleted_val" />
+			<kv id="bolt_get_deleted" db="bolt_store" bucket="users" op="get" key="user:101" output_variable="deleted_val" />
 
 			<!-- 8. Bulk ETL from SQL to bbolt -->
-			<kv_bulk id="bolt_bulk" db="src_sql" target_db="bolt_store" target_bucket="bulk_bucket" batch_size="10" output_var="copied_count">
+			<kv_bulk id="bolt_bulk" db="src_sql" target_db="bolt_store" target_bucket="bulk_bucket" batch_size="10" output_variable="copied_count">
 				SELECT key, val FROM kv_export
 			</kv_bulk>
 
 			<!-- 9. Verify bulk inserted key -->
-			<kv id="bolt_get_bulk" db="bolt_store" bucket="bulk_bucket" op="get" key="bulk_key1" output_var="bulk_val1" />
+			<kv id="bolt_get_bulk" db="bolt_store" bucket="bulk_bucket" op="get" key="bulk_key1" output_variable="bulk_val1" />
 		</flow>
 	</pipeline>`, strings.ReplaceAll(dbPath, `\`, `/`)))
 
@@ -505,7 +505,7 @@ func TestBadgerKVOperations(t *testing.T) {
 			<kv id="badger_put" db="badger_store" bucket="cache" op="put" key="session:1" value="sess_data_1" />
 
 			<!-- 2. Attribute-based GET -->
-			<kv id="badger_get" db="badger_store" bucket="cache" op="get" key="session:1" output_var="sess_val" />
+			<kv id="badger_get" db="badger_store" bucket="cache" op="get" key="session:1" output_variable="sess_val" />
 
 			<!-- 3. Inline DSL SET -->
 			<kv id="badger_inline_set" db="badger_store" bucket="cache">
@@ -513,26 +513,26 @@ func TestBadgerKVOperations(t *testing.T) {
 			</kv>
 
 			<!-- 4. Inline DSL GET -->
-			<kv id="badger_inline_get" db="badger_store" bucket="cache" output_var="sess_val2">
+			<kv id="badger_inline_get" db="badger_store" bucket="cache" output_variable="sess_val2">
 				get session:2
 			</kv>
 
 			<!-- 5. Scan operation -->
-			<kv id="badger_scan" db="badger_store" bucket="cache" op="scan" key="session:" output_var="sessions_scan" />
+			<kv id="badger_scan" db="badger_store" bucket="cache" op="scan" key="session:" output_variable="sessions_scan" />
 
 			<!-- 6. Delete operation -->
 			<kv id="badger_del" db="badger_store" bucket="cache" op="delete" key="session:1" />
 
 			<!-- 7. Verify deletion with GET -->
-			<kv id="badger_get_deleted" db="badger_store" bucket="cache" op="get" key="session:1" output_var="deleted_sess" />
+			<kv id="badger_get_deleted" db="badger_store" bucket="cache" op="get" key="session:1" output_variable="deleted_sess" />
 
 			<!-- 8. Bulk ETL from SQL to BadgerDB -->
-			<kv_bulk id="badger_bulk" db="src_sql_badger" target_db="badger_store" target_bucket="badger_bulk" batch_size="10" output_var="badger_copied">
+			<kv_bulk id="badger_bulk" db="src_sql_badger" target_db="badger_store" target_bucket="badger_bulk" batch_size="10" output_variable="badger_copied">
 				SELECT key, val FROM kv_export_badger
 			</kv_bulk>
 
 			<!-- 9. Verify bulk inserted key -->
-			<kv id="badger_get_bulk" db="badger_store" bucket="badger_bulk" op="get" key="b_k1" output_var="bulk_bk1" />
+			<kv id="badger_get_bulk" db="badger_store" bucket="badger_bulk" op="get" key="b_k1" output_variable="bulk_bk1" />
 		</flow>
 	</pipeline>`, strings.ReplaceAll(dbDir, `\`, `/`)))
 
@@ -602,7 +602,7 @@ func TestRedisKVOperations(t *testing.T) {
 			<kv id="redis_put" db="redis_store" bucket="app" op="put" key="token:abc" value="valid_token" />
 
 			<!-- 2. Attribute-based GET -->
-			<kv id="redis_get" db="redis_store" bucket="app" op="get" key="token:abc" output_var="token_val" />
+			<kv id="redis_get" db="redis_store" bucket="app" op="get" key="token:abc" output_variable="token_val" />
 
 			<!-- 3. Inline DSL SET -->
 			<kv id="redis_inline_set" db="redis_store" bucket="app">
@@ -610,26 +610,26 @@ func TestRedisKVOperations(t *testing.T) {
 			</kv>
 
 			<!-- 4. Inline DSL GET -->
-			<kv id="redis_inline_get" db="redis_store" bucket="app" output_var="token_val2">
+			<kv id="redis_inline_get" db="redis_store" bucket="app" output_variable="token_val2">
 				get token:def
 			</kv>
 
 			<!-- 5. Scan operation -->
-			<kv id="redis_scan" db="redis_store" bucket="app" op="scan" key="token:" output_var="tokens_scan" />
+			<kv id="redis_scan" db="redis_store" bucket="app" op="scan" key="token:" output_variable="tokens_scan" />
 
 			<!-- 6. Delete operation -->
 			<kv id="redis_del" db="redis_store" bucket="app" op="del" key="token:abc" />
 
 			<!-- 7. Verify deletion with GET -->
-			<kv id="redis_get_deleted" db="redis_store" bucket="app" op="get" key="token:abc" output_var="deleted_token" />
+			<kv id="redis_get_deleted" db="redis_store" bucket="app" op="get" key="token:abc" output_variable="deleted_token" />
 
 			<!-- 8. Bulk ETL from SQL to Redis -->
-			<kv_bulk id="redis_bulk" db="src_sql_redis" target_db="redis_store" target_bucket="redis_bulk" batch_size="10" output_var="redis_copied">
+			<kv_bulk id="redis_bulk" db="src_sql_redis" target_db="redis_store" target_bucket="redis_bulk" batch_size="10" output_variable="redis_copied">
 				SELECT key, val FROM kv_export_redis
 			</kv_bulk>
 
 			<!-- 9. Verify bulk inserted key -->
-			<kv id="redis_get_bulk" db="redis_store" bucket="redis_bulk" op="get" key="r_k1" output_var="bulk_rk1" />
+			<kv id="redis_get_bulk" db="redis_store" bucket="redis_bulk" op="get" key="r_k1" output_variable="bulk_rk1" />
 		</flow>
 	</pipeline>`, redisAddr))
 
@@ -699,7 +699,7 @@ func TestEtcdKVOperations(t *testing.T) {
 			<kv id="etcd_put" db="etcd_cluster" bucket="config" op="put" key="max_threads" value="32" />
 
 			<!-- 2. Attribute-based GET -->
-			<kv id="etcd_get" db="etcd_cluster" bucket="config" op="get" key="max_threads" output_var="threads_val" />
+			<kv id="etcd_get" db="etcd_cluster" bucket="config" op="get" key="max_threads" output_variable="threads_val" />
 
 			<!-- 3. Inline DSL SET -->
 			<kv id="etcd_inline_set" db="etcd_cluster" bucket="config">
@@ -707,26 +707,26 @@ func TestEtcdKVOperations(t *testing.T) {
 			</kv>
 
 			<!-- 4. Inline DSL GET -->
-			<kv id="etcd_inline_get" db="etcd_cluster" bucket="config" output_var="timeout_val">
+			<kv id="etcd_inline_get" db="etcd_cluster" bucket="config" output_variable="timeout_val">
 				get timeout_sec
 			</kv>
 
 			<!-- 5. Scan operation -->
-			<kv id="etcd_scan" db="etcd_cluster" bucket="config" op="scan" key="max_" output_var="config_scan" />
+			<kv id="etcd_scan" db="etcd_cluster" bucket="config" op="scan" key="max_" output_variable="config_scan" />
 
 			<!-- 6. Delete operation -->
 			<kv id="etcd_del" db="etcd_cluster" bucket="config" op="del" key="max_threads" />
 
 			<!-- 7. Verify deletion with GET -->
-			<kv id="etcd_get_deleted" db="etcd_cluster" bucket="config" op="get" key="max_threads" output_var="deleted_threads" />
+			<kv id="etcd_get_deleted" db="etcd_cluster" bucket="config" op="get" key="max_threads" output_variable="deleted_threads" />
 
 			<!-- 8. Bulk ETL from SQL to etcd -->
-			<kv_bulk id="etcd_bulk" db="src_sql_etcd" target_db="etcd_cluster" target_bucket="etcd_bulk" batch_size="10" output_var="etcd_copied">
+			<kv_bulk id="etcd_bulk" db="src_sql_etcd" target_db="etcd_cluster" target_bucket="etcd_bulk" batch_size="10" output_variable="etcd_copied">
 				SELECT key, val FROM kv_export_etcd
 			</kv_bulk>
 
 			<!-- 9. Verify bulk inserted key -->
-			<kv id="etcd_get_bulk" db="etcd_cluster" bucket="etcd_bulk" op="get" key="e_k1" output_var="bulk_ek1" />
+			<kv id="etcd_get_bulk" db="etcd_cluster" bucket="etcd_bulk" op="get" key="e_k1" output_variable="bulk_ek1" />
 		</flow>
 	</pipeline>`, etcdAddr))
 

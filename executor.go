@@ -2993,8 +2993,12 @@ func (e *Executor) executeExcelWriteNode(ctx context.Context, elem ExcelWriteEle
 
 	var rowCount int
 
-	if elem.DBName != "" && elem.Query != "" {
-		queryStr := interpolateVars(strings.TrimSpace(elem.Query), variables)
+	queryText := elem.Query
+	if inputVar := elem.GetInputVar(); inputVar != "" {
+		queryText = e.registry.GetVarString(inputVar)
+	}
+	if elem.DBName != "" && strings.TrimSpace(queryText) != "" {
+		queryStr := interpolateVars(strings.TrimSpace(queryText), variables)
 		rows, queryErr := e.querySQLContext(ctx, elem.DBName, queryStr)
 		if queryErr != nil {
 			res.ReturnCode = fmt.Sprintf("query error: %v", queryErr)
@@ -3109,8 +3113,8 @@ func (e *Executor) executeXMLXPathNode(ctx context.Context, elem XmlXPathElement
 			return true
 		}
 		rawXML = string(NormalizeXMLBytes(fileBytes))
-	} else if elem.Var != "" {
-		rawXML = string(NormalizeXMLBytes([]byte(e.registry.GetVarString(elem.Var))))
+	} else if inputVar := elem.GetInputVar(); inputVar != "" {
+		rawXML = string(NormalizeXMLBytes([]byte(e.registry.GetVarString(inputVar))))
 	}
 
 	// 3. Parse XML & Execute Query
@@ -3236,8 +3240,8 @@ func (e *Executor) executeJSONPathNode(ctx context.Context, elem JsonPathElement
 			return true
 		}
 		rawJSON = string(fileBytes)
-	} else if elem.Var != "" {
-		rawJSON = e.registry.GetVarString(elem.Var)
+	} else if inputVar := elem.GetInputVar(); inputVar != "" {
+		rawJSON = e.registry.GetVarString(inputVar)
 	}
 
 	if strings.TrimSpace(rawJSON) == "" {
@@ -3331,8 +3335,8 @@ func (e *Executor) executeYAMLPathNode(ctx context.Context, elem YamlPathElement
 			return true
 		}
 		rawYAML = string(fileBytes)
-	} else if elem.Var != "" {
-		rawYAML = e.registry.GetVarString(elem.Var)
+	} else if inputVar := elem.GetInputVar(); inputVar != "" {
+		rawYAML = e.registry.GetVarString(inputVar)
 	}
 
 	if strings.TrimSpace(rawYAML) == "" {

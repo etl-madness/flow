@@ -1,3 +1,68 @@
+# Release Notes - Flow Pipeline & ETL Engine (v2.0.0)
+
+## Overview
+
+Version **v2.0.0** standardizes pipeline variable attributes around explicit data direction.
+This is a **breaking XML schema change**: legacy general-purpose variable aliases are no
+longer accepted by `xsd/pipeline.xsd`.
+
+### Breaking XML Changes
+
+| Previous attribute | v2.0.0 attribute | Applies to |
+| --- | --- | --- |
+| `var`, `variable`, `if_var` | `input_variable` | Input values, query/script sources, and control conditions |
+| `output_var`, `out_var` | `output_variable` | Node output values |
+| `fail_var` | `output_variable` | `<assert>` failure flag |
+| `var` on output-only nodes | `output_variable` | `<template>`, `<html_template>`, `<file_read>`, `<excel_read>`, `<http_client>` |
+
+The old aliases are not accepted by the v2 schema and are not parsed by the v2 package
+runtime. Update existing pipeline XML before upgrading.
+
+Specialized HTTP and Hadoop attributes are unchanged:
+
+- `status_code_var`, `status_code_variable`, `status_var`, `status_variable`
+- `job_id_var`, `app_id_var`
+
+### Runtime and Schema Updates
+
+- Refactored XML model fields and parser switches to use `input_variable` and
+  `output_variable`.
+- Updated condition parsing for `<group>`, `<if>`, `<foreach>`, `<loop>`, and `<while>`.
+- Updated dynamic source handling for scripts, SQL, KV, file save, Excel write, and
+  structured XML/JSON/YAML path nodes.
+- Updated assertions so `output_variable` stores the failure flag configured through
+  `fail_val`.
+- Updated HTTP, template, file, Excel, HDFS, and Hadoop output handling.
+- Updated AST validation messages to name the v2 canonical attributes.
+- Migrated package tests, examples, and documentation to the v2 XML contract.
+
+### Migration Example
+
+```xml
+<!-- v1 -->
+<sql db="main" var="QUERY_TEXT" output_var="RESULT">SELECT 1</sql>
+
+<!-- v2 -->
+<sql db="main" input_variable="QUERY_TEXT" output_variable="RESULT">SELECT 1</sql>
+```
+
+For conditional nodes:
+
+```xml
+<!-- v1 -->
+<if var="STATUS" equals="ready">...</if>
+
+<!-- v2 -->
+<if input_variable="STATUS" equals="ready">...</if>
+```
+
+### Validation
+
+- `go test ./...` passes.
+- Canonical v2 XML validates successfully with `xsd/pipeline.xsd`.
+
+---
+
 # Release Notes - Flow Pipeline & ETL Engine (v1.4.8)
 
 ## Overview

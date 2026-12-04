@@ -22,7 +22,7 @@ func TestPreflight_ParsingAndExecution(t *testing.T) {
 					fmt.Println("Executing Preflight Script")
 				}
 			</script>
-			<file_save id="preflight_save" file="preflight_marker.txt" var="preflight_done" />
+			<file_save id="preflight_save" file="preflight_marker.txt" input_variable="preflight_done" />
 		</preflight>
 
 		<flow>

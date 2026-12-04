@@ -41,9 +41,9 @@ type DatabaseConfig struct {
 type RetryPolicy struct {
 	Retries       int    `xml:"retries,attr"`
 	RetryDelay    string `xml:"retry_delay,attr"`
-	RetryBackoff  string `xml:"retry_backoff,attr"`   // "fixed", "linear", "exponential" (default)
+	RetryBackoff  string `xml:"retry_backoff,attr"` // "fixed", "linear", "exponential" (default)
 	RetryMaxDelay string `xml:"retry_max_delay,attr"`
-	RetryOn       string `xml:"retry_on,attr"`        // comma-separated ErrorClass values
+	RetryOn       string `xml:"retry_on,attr"` // comma-separated ErrorClass values
 }
 
 func applyRetryAttr(p *RetryPolicy, attrName, attrVal string) bool {
@@ -255,8 +255,8 @@ type KVElement struct {
 	Op        string `xml:"op,attr"` // "get", "put", "delete", "scan"
 	Key       string `xml:"key,attr"`
 	Value     string `xml:"value,attr"`
-	VarName   string `xml:"var,attr"`
-	OutputVar string `xml:"output_var,attr"`
+	VarName   string `xml:"input_variable,attr"`
+	OutputVar string `xml:"output_variable,attr"`
 	Code      string `xml:",chardata"`
 	RetryPolicy
 }
@@ -269,20 +269,20 @@ type KVBulkElement struct {
 	TargetBucket string `xml:"target_bucket,attr"`
 	TargetTable  string `xml:"target_table,attr"` // For KV to SQL bulk export
 	BatchSize    int    `xml:"batch_size,attr"`
-	VarName      string `xml:"var,attr"`
-	OutputVar    string `xml:"output_var,attr"`
+	VarName      string `xml:"input_variable,attr"`
+	OutputVar    string `xml:"output_variable,attr"`
 	Code         string `xml:",chardata"`
 	RetryPolicy
 }
 type AssertElement struct {
 	ID           string         `xml:"id,attr"`
-	Var          string         `xml:"var,attr"`
+	Var          string         `xml:"input_variable,attr"`
 	Equals       string         `xml:"equals,attr"`
 	Value        string         `xml:"value,attr"`
 	Operator     string         `xml:"operator,attr"`
 	Message      string         `xml:"message,attr"`
 	OnFailure    string         `xml:"on_failure,attr"` // "halt", "warn", "continue", "set_var"
-	FailVar      string         `xml:"fail_var,attr"`
+	FailVar      string         `xml:"output_variable,attr"`
 	FailVal      string         `xml:"fail_val,attr"`
 	Description  string         `xml:"description,attr"`
 	FailureNodes []PipelineNode // Nodes inside <on_failure> block
@@ -290,41 +290,39 @@ type AssertElement struct {
 type YamlPathElement struct {
 	ID        string `xml:"id,attr"`
 	File      string `xml:"file,attr"`
-	Var       string `xml:"var,attr"`
+	Var       string `xml:"input_variable,attr"`
 	Path      string `xml:"path,attr"`
 	YAMLPath  string `xml:"yamlpath,attr"`
 	Content   string `xml:",chardata"` // Captures inner element body text
 	Mode      string `xml:"mode,attr"` // "value", "json", "json_array", "yaml"
-	OutputVar string `xml:"output_var,attr"`
-	OutVar    string `xml:"out_var,attr"`
+	OutputVar string `xml:"output_variable,attr"`
 }
 type JsonPathElement struct {
 	ID        string `xml:"id,attr"`
 	File      string `xml:"file,attr"`
-	Var       string `xml:"var,attr"`
+	Var       string `xml:"input_variable,attr"`
 	Path      string `xml:"path,attr"`
 	JSONPath  string `xml:"jsonpath,attr"`
 	Content   string `xml:",chardata"` // Captures inner element body text
 	Mode      string `xml:"mode,attr"` // "value", "json", "json_array"
-	OutputVar string `xml:"output_var,attr"`
-	OutVar    string `xml:"out_var,attr"`
+	OutputVar string `xml:"output_variable,attr"`
 }
 type XmlXPathElement struct {
 	ID        string `xml:"id,attr"`
 	File      string `xml:"file,attr"`
-	Var       string `xml:"var,attr"`
+	Var       string `xml:"input_variable,attr"`
 	XPath     string `xml:"xpath,attr"`
 	Content   string `xml:",chardata"` // Captures inner element body text
 	Mode      string `xml:"mode,attr"` // "text", "xml", "json_array"
-	OutputVar string `xml:"output_var,attr"`
-	OutVar    string `xml:"out_var,attr"`
+	OutputVar string `xml:"output_variable,attr"`
+}
+
+func (x *XmlXPathElement) GetInputVar() string {
+	return x.Var
 }
 
 func (x *XmlXPathElement) GetOutputVar() string {
-	if x.OutputVar != "" {
-		return x.OutputVar
-	}
-	return x.OutVar
+	return x.OutputVar
 }
 
 type TemplateElement struct {
@@ -332,8 +330,7 @@ type TemplateElement struct {
 	Name      string `xml:"name,attr"`
 	File      string `xml:"file,attr"`
 	Engine    string `xml:"engine,attr"`
-	OutputVar string `xml:"output_var,attr"`
-	Var       string `xml:"var,attr"`
+	OutputVar string `xml:"output_variable,attr"`
 	Mode      string `xml:"mode,attr"` // "text", "summary"
 	Content   string `xml:",chardata"`
 }
@@ -342,8 +339,7 @@ type HtmlTemplateElement struct {
 	Name      string `xml:"name,attr"`
 	File      string `xml:"file,attr"`
 	Engine    string `xml:"engine,attr"`
-	OutputVar string `xml:"output_var,attr"`
-	Var       string `xml:"var,attr"`
+	OutputVar string `xml:"output_variable,attr"`
 	Mode      string `xml:"mode,attr"` // "text", "summary"
 	Content   string `xml:",chardata"`
 }
@@ -352,36 +348,30 @@ type FileSaveElement struct {
 	File     string `xml:"file,attr"`
 	Path     string `xml:"path,attr"`
 	Filename string `xml:"filename,attr"`
-	Var      string `xml:"var,attr"`
-	Variable string `xml:"variable,attr"`
+	Var      string `xml:"input_variable,attr"`
 	Append   *bool  `xml:"append,attr"`
 	Content  string `xml:",chardata"`
 }
 type FileReadElement struct {
-	ID             string `xml:"id,attr"`
-	File           string `xml:"file,attr"`
-	Path           string `xml:"path,attr"`
-	Filename       string `xml:"filename,attr"`
-	Var            string `xml:"var,attr"`
-	Variable       string `xml:"variable,attr"`
-	OutputVar      string `xml:"output_var,attr"`
-	OutputVariable string `xml:"output_variable,attr"`
-	OutVar         string `xml:"out_var,attr"`
+	ID        string `xml:"id,attr"`
+	File      string `xml:"file,attr"`
+	Path      string `xml:"path,attr"`
+	Filename  string `xml:"filename,attr"`
+	OutputVar string `xml:"output_variable,attr"`
 }
 type ExcelReadElement struct {
 	ID        string `xml:"id,attr"`
 	File      string `xml:"file,attr"`
 	Sheet     string `xml:"sheet,attr"`
 	Header    *bool  `xml:"header,attr"`
-	Var       string `xml:"var,attr"`
-	OutputVar string `xml:"output_var,attr"`
+	OutputVar string `xml:"output_variable,attr"`
 }
 type ExcelWriteElement struct {
 	ID     string `xml:"id,attr"`
 	File   string `xml:"file,attr"`
 	Sheet  string `xml:"sheet,attr"`
 	DBName string `xml:"db,attr"`
-	Var    string `xml:"var,attr"`
+	Var    string `xml:"input_variable,attr"`
 	Query  string `xml:",chardata"`
 }
 
@@ -396,23 +386,14 @@ func (f *FileSaveElement) GetFilePath() string {
 }
 
 func (f *FileSaveElement) GetInputVar() string {
-	if f.Var != "" {
-		return f.Var
-	}
-	return f.Variable
+	return f.Var
 }
 
 func (t *TemplateElement) GetOutputVar() string {
-	if t.OutputVar != "" {
-		return t.OutputVar
-	}
-	return t.Var
+	return t.OutputVar
 }
 func (t *HtmlTemplateElement) GetOutputVar() string {
-	if t.OutputVar != "" {
-		return t.OutputVar
-	}
-	return t.Var
+	return t.OutputVar
 }
 
 // stripCDATAWrapper removes literal <![CDATA[ ... ]]> wrappers if present.
@@ -424,10 +405,7 @@ func stripCDATAWrapper(s string) string {
 	return s
 }
 func (e *ExcelReadElement) GetOutputVar() string {
-	if e.OutputVar != "" {
-		return e.OutputVar
-	}
-	return e.Var
+	return e.OutputVar
 }
 
 // ValidateXSD invokes 'xmllint' to validate the XML file against the given XSD schema.
@@ -619,9 +597,9 @@ func parseNodeElement(decoder *xml.Decoder, se xml.StartElement, scriptIndex *in
 				elem.Key = attr.Value
 			case "value", "val":
 				elem.Value = attr.Value
-			case "var", "variable":
+			case "input_variable":
 				elem.VarName = attr.Value
-			case "output_var", "out_var", "output_variable":
+			case "output_variable":
 				elem.OutputVar = attr.Value
 			default:
 				applyRetryAttr(&elem.RetryPolicy, strings.ToLower(attr.Name.Local), attr.Value)
@@ -657,9 +635,9 @@ func parseNodeElement(decoder *xml.Decoder, se xml.StartElement, scriptIndex *in
 				if b, err := strconv.Atoi(attr.Value); err == nil {
 					elem.BatchSize = b
 				}
-			case "var", "variable":
+			case "input_variable":
 				elem.VarName = attr.Value
-			case "output_var", "out_var":
+			case "output_variable":
 				elem.OutputVar = attr.Value
 			default:
 				applyRetryAttr(&elem.RetryPolicy, strings.ToLower(attr.Name.Local), attr.Value)
@@ -681,7 +659,7 @@ func parseNodeElement(decoder *xml.Decoder, se xml.StartElement, scriptIndex *in
 			switch strings.ToLower(attr.Name.Local) {
 			case "id":
 				elem.ID = attr.Value
-			case "var":
+			case "input_variable":
 				elem.Var = attr.Value
 			case "equals":
 				elem.Equals = attr.Value
@@ -693,7 +671,7 @@ func parseNodeElement(decoder *xml.Decoder, se xml.StartElement, scriptIndex *in
 				elem.Message = attr.Value
 			case "on_failure":
 				elem.OnFailure = attr.Value
-			case "fail_var":
+			case "output_variable":
 				elem.FailVar = attr.Value
 			case "fail_val":
 				elem.FailVal = attr.Value
@@ -737,9 +715,9 @@ func parseNodeElement(decoder *xml.Decoder, se xml.StartElement, scriptIndex *in
 				s.ID = attr.Value
 			case "db", "database":
 				s.DBName = attr.Value
-			case "var", "variable":
+			case "input_variable":
 				s.VarName = attr.Value
-			case "output_var", "out_var", "output_variable":
+			case "output_variable":
 				s.OutputVar = attr.Value
 			case "timeout":
 				s.Timeout = attr.Value
@@ -774,9 +752,9 @@ func parseNodeElement(decoder *xml.Decoder, se xml.StartElement, scriptIndex *in
 				if b, err := strconv.Atoi(attr.Value); err == nil {
 					s.BatchSize = b
 				}
-			case "var", "variable":
+			case "input_variable":
 				s.VarName = attr.Value
-			case "output_var", "out_var", "output_variable":
+			case "output_variable":
 				s.OutputVar = attr.Value
 			case "tablock":
 				if b, err := strconv.ParseBool(attr.Value); err == nil {
@@ -941,9 +919,9 @@ func parseNodeElement(decoder *xml.Decoder, se xml.StartElement, scriptIndex *in
 				scriptID = attr.Value
 			case "file_path", "file-path", "filepath", "file", "path":
 				filePath = attr.Value
-			case "variable", "var":
+			case "input_variable":
 				varName = attr.Value
-			case "output_var", "output_variable", "out_var":
+			case "output_variable":
 				outputVar = attr.Value
 			default:
 				applyRetryAttr(&retryPolicy, attrName, attr.Value)
@@ -985,7 +963,7 @@ func parseNodeElement(decoder *xml.Decoder, se xml.StartElement, scriptIndex *in
 			switch attrName {
 			case "id", "name":
 				groupID = attr.Value
-			case "if_var", "var":
+			case "input_variable":
 				ifVar = attr.Value
 			case "if_val", "if_equals", "equals", "value", "val":
 				ifEquals = attr.Value
@@ -1053,7 +1031,7 @@ func parseNodeElement(decoder *xml.Decoder, se xml.StartElement, scriptIndex *in
 		for _, attr := range se.Attr {
 			attrName := strings.ToLower(attr.Name.Local)
 			switch attrName {
-			case "var", "if_var":
+			case "input_variable":
 				ifVar = attr.Value
 			case "equals", "val", "value", "if_val", "if_equals":
 				ifEquals = attr.Value
@@ -1090,7 +1068,7 @@ func parseNodeElement(decoder *xml.Decoder, se xml.StartElement, scriptIndex *in
 				lang = strings.ToLower(attr.Value)
 			case "db", "database":
 				dbName = attr.Value
-			case "variable", "var":
+			case "input_variable":
 				varName = attr.Value
 			case "buffer":
 				if b, err := strconv.ParseBool(attr.Value); err == nil {
@@ -1140,7 +1118,7 @@ func parseNodeElement(decoder *xml.Decoder, se xml.StartElement, scriptIndex *in
 			switch attrName {
 			case "id":
 				whileID = attr.Value
-			case "var", "if_var":
+			case "input_variable":
 				ifVar = attr.Value
 			case "equals", "val", "value", "if_val", "if_equals":
 				ifEquals = attr.Value
@@ -1232,7 +1210,7 @@ func parseNodeElement(decoder *xml.Decoder, se xml.StartElement, scriptIndex *in
 				if b, err := strconv.ParseBool(attr.Value); err == nil {
 					elem.Recursive = b
 				}
-			case "output_var", "out_var", "output_variable":
+			case "output_variable":
 				elem.OutputVar = attr.Value
 			case "timeout":
 				elem.Timeout = attr.Value
@@ -1304,7 +1282,7 @@ func parseNodeElement(decoder *xml.Decoder, se xml.StartElement, scriptIndex *in
 				elem.PollInterval = attr.Value
 			case "timeout":
 				elem.Timeout = attr.Value
-			case "output_var", "out_var":
+			case "output_variable":
 				elem.OutputVar = attr.Value
 			case "job_id_var", "app_id_var":
 				elem.JobIDVar = attr.Value
@@ -1441,12 +1419,7 @@ func (f *FileReadElement) GetFilePath() string {
 }
 
 func (f *FileReadElement) GetOutputVar() string {
-	for _, v := range []string{f.Var, f.Variable, f.OutputVar, f.OutputVariable, f.OutVar} {
-		if v != "" {
-			return v
-		}
-	}
-	return ""
+	return f.OutputVar
 }
 func (x *XmlXPathElement) GetXPath() string {
 	if x.XPath != "" {
@@ -1464,11 +1437,12 @@ func (j *JsonPathElement) GetJSONPath() string {
 	return strings.TrimSpace(j.Content)
 }
 
+func (j *JsonPathElement) GetInputVar() string {
+	return j.Var
+}
+
 func (j *JsonPathElement) GetOutputVar() string {
-	if j.OutputVar != "" {
-		return j.OutputVar
-	}
-	return j.OutVar
+	return j.OutputVar
 }
 func (y *YamlPathElement) GetYAMLPath() string {
 	if y.Path != "" {
@@ -1480,11 +1454,16 @@ func (y *YamlPathElement) GetYAMLPath() string {
 	return strings.TrimSpace(y.Content)
 }
 
+func (y *YamlPathElement) GetInputVar() string {
+	return y.Var
+}
+
 func (y *YamlPathElement) GetOutputVar() string {
-	if y.OutputVar != "" {
-		return y.OutputVar
-	}
-	return y.OutVar
+	return y.OutputVar
+}
+
+func (e *ExcelWriteElement) GetInputVar() string {
+	return e.Var
 }
 
 // PipelineConfig encapsulates the complete parsed AST structure.
@@ -1496,15 +1475,9 @@ type PipelineConfig struct {
 }
 
 func (k *KVElement) GetOutputVar() string {
-	if k.OutputVar != "" {
-		return k.OutputVar
-	}
-	return k.VarName
+	return k.OutputVar
 }
 
 func (kb *KVBulkElement) GetOutputVar() string {
-	if kb.OutputVar != "" {
-		return kb.OutputVar
-	}
-	return kb.VarName
+	return kb.OutputVar
 }

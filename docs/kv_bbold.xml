@@ -26,9 +26,9 @@
             bucket="user_sessions"
             op="get"
             key="{{USER_ID}}"
-            output_var="RETRIEVED_SESSION" />
+            output_variable="RETRIEVED_SESSION" />
 
         <!-- Output assertion -->
-        <assert id="check_session" var="RETRIEVED_SESSION" operator="ne" value="" />
+        <assert id="check_session" input_variable="RETRIEVED_SESSION" operator="ne" value="" />
     </flow>
 </pipeline>
