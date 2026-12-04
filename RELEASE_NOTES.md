@@ -1,21 +1,21 @@
-# Release Notes - Flow Pipeline & ETL Engine (v2.0.0)
+# Release Notes - Flow Pipeline & ETL Engine (v1.5.0)
 
 ## Overview
 
-Version **v2.0.0** standardizes pipeline variable attributes around explicit data direction.
+Version **v1.5.0** standardizes pipeline variable attributes around explicit data direction.
 This is a **breaking XML schema change**: legacy general-purpose variable aliases are no
 longer accepted by `xsd/pipeline.xsd`.
 
 ### Breaking XML Changes
 
-| Previous attribute | v2.0.0 attribute | Applies to |
+| Previous attribute | v1.5.0 attribute | Applies to |
 | --- | --- | --- |
 | `var`, `variable`, `if_var` | `input_variable` | Input values, query/script sources, and control conditions |
 | `output_var`, `out_var` | `output_variable` | Node output values |
 | `fail_var` | `output_variable` | `<assert>` failure flag |
 | `var` on output-only nodes | `output_variable` | `<template>`, `<html_template>`, `<file_read>`, `<excel_read>`, `<http_client>` |
 
-The old aliases are not accepted by the v2 schema and are not parsed by the v2 package
+The old aliases are not accepted by the v1.5.0 schema and are not parsed by the v1.5.0 package
 runtime. Update existing pipeline XML before upgrading.
 
 Specialized HTTP and Hadoop attributes are unchanged:
@@ -33,8 +33,8 @@ Specialized HTTP and Hadoop attributes are unchanged:
 - Updated assertions so `output_variable` stores the failure flag configured through
   `fail_val`.
 - Updated HTTP, template, file, Excel, HDFS, and Hadoop output handling.
-- Updated AST validation messages to name the v2 canonical attributes.
-- Migrated package tests, examples, and documentation to the v2 XML contract.
+- Updated AST validation messages to name the v1.5.0 canonical attributes.
+- Migrated package tests, examples, and documentation to the v1.5.0 XML contract.
 
 ### Migration Example
 
