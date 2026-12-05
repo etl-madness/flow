@@ -216,6 +216,7 @@ func TestExecutorConditionEvaluation(t *testing.T) {
 	registry.SetVars(map[string]interface{}{
 		"bool": true, "int": 1, "float": float64(1.5),
 		"yes": " yes ", "other": "value", "false": false,
+		"PendingRecords": 1200, "Threshold": 1000,
 	})
 	executor := NewExecutor(registry)
 	cases := []struct {
@@ -235,6 +236,14 @@ func TestExecutorConditionEvaluation(t *testing.T) {
 		{name: "missing", varName: "missing", want: false},
 		{name: "unknown string", varName: "other", want: false},
 		{name: "not equals false", varName: "other != value", want: false},
+		{name: "interpolated greater than", varName: "{{PendingRecords}} > 1000", want: true},
+		{name: "greater than false", varName: "{{Threshold}} > 1000", want: false},
+		{name: "interpolated greater than or equal", varName: "{{PendingRecords}} >= {{Threshold}}", want: true},
+		{name: "less than", varName: "{{Threshold}} < {{PendingRecords}}", want: true},
+		{name: "less than or equal", varName: "{{Threshold}} <= 1000", want: true},
+		{name: "interpolated equality", varName: "{{Threshold}} == 1000", want: true},
+		{name: "numeric string operands", varName: "{{Threshold}} < 1000.5", want: true},
+		{name: "missing interpolated operand", varName: "{{Missing}} > 1000", want: false},
 		{name: "numeric zero", varName: "zero", want: false},
 		{name: "unsupported value", varName: "object", want: false},
 	}

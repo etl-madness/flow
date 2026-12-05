@@ -740,21 +740,43 @@ func (e *Executor) evalCondition(varName string, expectedVal string) bool {
 	varName = strings.TrimSpace(varName)
 	expectedVal = strings.TrimSpace(expectedVal)
 
-	if expectedVal == "" && (strings.Contains(varName, "==") || strings.Contains(varName, "!=")) {
-		if strings.Contains(varName, "==") {
-			parts := strings.SplitN(varName, "==", 2)
-			varName = strings.TrimSpace(parts[0])
-			expectedVal = strings.TrimSpace(parts[1])
-		} else if strings.Contains(varName, "!=") {
-			parts := strings.SplitN(varName, "!=", 2)
-			vName := strings.TrimSpace(parts[0])
-			eVal := strings.TrimSpace(parts[1])
-			return !e.evalCondition(vName, eVal)
+	if expectedVal == "" {
+		if left, operator, right, ok := splitConditionExpression(varName); ok {
+			leftValue, leftOK := e.resolveConditionVariable(left)
+			rightValue, rightOK := e.resolveConditionOperand(right)
+			if !leftOK || !rightOK {
+				return false
+			}
+
+			leftText := strings.TrimSpace(fmt.Sprintf("%v", leftValue))
+			rightText := strings.TrimSpace(fmt.Sprintf("%v", rightValue))
+			switch operator {
+			case "==":
+				return strings.EqualFold(leftText, rightText)
+			case "!=":
+				return !strings.EqualFold(leftText, rightText)
+			}
+
+			leftNumber, leftErr := strconv.ParseFloat(leftText, 64)
+			rightNumber, rightErr := strconv.ParseFloat(rightText, 64)
+			if leftErr != nil || rightErr != nil {
+				return false
+			}
+			switch operator {
+			case ">=":
+				return leftNumber >= rightNumber
+			case "<=":
+				return leftNumber <= rightNumber
+			case ">":
+				return leftNumber > rightNumber
+			case "<":
+				return leftNumber < rightNumber
+			}
 		}
 	}
 
-	val := e.registry.GetVar(varName)
-	if val == nil {
+	val, ok := e.resolveConditionVariable(varName)
+	if !ok {
 		return false
 	}
 
@@ -777,6 +799,39 @@ func (e *Executor) evalCondition(varName string, expectedVal string) bool {
 	default:
 		return false
 	}
+}
+
+func splitConditionExpression(expression string) (left, operator, right string, ok bool) {
+	for _, candidate := range []string{">=", "<=", "==", "!=", ">", "<"} {
+		index := strings.Index(expression, candidate)
+		if index < 0 {
+			continue
+		}
+		left = strings.TrimSpace(expression[:index])
+		right = strings.TrimSpace(expression[index+len(candidate):])
+		if left == "" || right == "" {
+			return "", "", "", false
+		}
+		return left, candidate, right, true
+	}
+	return "", "", "", false
+}
+
+func (e *Executor) resolveConditionVariable(operand string) (interface{}, bool) {
+	operand = strings.TrimSpace(operand)
+	if strings.HasPrefix(operand, "{{") && strings.HasSuffix(operand, "}}") {
+		operand = strings.TrimSpace(operand[2 : len(operand)-2])
+	}
+	value := e.registry.GetVar(operand)
+	return value, value != nil
+}
+
+func (e *Executor) resolveConditionOperand(operand string) (interface{}, bool) {
+	operand = strings.TrimSpace(operand)
+	if strings.HasPrefix(operand, "{{") && strings.HasSuffix(operand, "}}") {
+		return e.resolveConditionVariable(operand)
+	}
+	return strings.Trim(operand, `"'`), true
 }
 
 func isSQLIdentStart(ch byte) bool {
