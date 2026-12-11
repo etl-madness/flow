@@ -61,6 +61,8 @@ Whether you are looking to streamline database batch jobs, replace fragile shell
 
 * **Iterative Loops (`<foreach>`, `<loop>`, `<while>`):** Iterate over row results or dataset criteria to execute child tasks repeatedly.
 
+* **Kafka Integration (`<kafka>`):** Execute bounded Kafka reads and writes with variable payloads or database-backed SQL data. Secrets come from the variable/registry and Kafka/SQL transactions are not atomic.
+
 
 * **Preflight Execution (`<preflight>`):** Run diagnostic tasks (e.g., source file availability, target table truncations) before triggering main data flows.
 

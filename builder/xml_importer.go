@@ -185,6 +185,9 @@ func normalizeLegacyVariableAttrs(tag string, attrs map[string]string) {
 	case "http_client":
 		promote("output_variable", "output_var", "out_var", "var", "variable", "into")
 		promote("status_code_var", "status_into")
+	case "kafka":
+		promote("input_variable", "var", "variable", "source")
+		promote("output_variable", "output_var", "out_var", "into")
 	case "assert":
 		promote("input_variable", "var", "variable", "if_var")
 		promote("output_variable", "fail_var", "output_var", "out_var")

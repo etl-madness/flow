@@ -33,6 +33,8 @@ func TestMermaidGenerationWithV1231Nodes(t *testing.T) {
             <h1>Report</h1>
         </html_template>
         <kv id="cache_summary" db="main_db" bucket="cache" key="last_run" value="2026-09-10" />
+        <kafka id="publish_event" operation="write" brokers="broker:9092" topic="orders" db="main_db" />
+        <kafka operation="read" brokers="broker:9092" topic="updates" group="flow" />
     </flow>
 </pipeline>`
 
@@ -55,6 +57,13 @@ func TestMermaidGenerationWithV1231Nodes(t *testing.T) {
 		"read_excel",
 		"render_report",
 		"cache_summary",
+		"publish_event",
+		"KAFKA WRITE",
+		"Topic: orders",
+		"DB: main_db",
+		"kafka_",
+		"KAFKA READ",
+		"Topic: updates",
 		"Start --> extract_summary",
 		"extract_summary --> bulk_replicate",
 		"bulk_replicate --> export_excel",
@@ -381,4 +390,3 @@ func TestXSLTURIResolver_SecurityHardening(t *testing.T) {
 	}
 	defer rc.Close()
 }
-

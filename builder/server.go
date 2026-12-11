@@ -67,7 +67,6 @@ func (s *Server) Port() int {
 	return s.port
 }
 
-
 func NewServer(storage *Storage, port int) (*Server, error) {
 	tmpl, err := BuildTemplate()
 	if err != nil {
@@ -1458,6 +1457,7 @@ func (s *Server) handleComponentDoc(w http.ResponseWriter, r *http.Request) {
 		"database":           {"database_connection_strings.md", "docs_connection_strings.md"},
 		"http_client":        {"http_client.md", "docs_http_client.md"},
 		"http":               {"http_client.md", "docs_http_client.md"},
+		"kafka":              {"kafka.md", "docs_kafka.md"},
 		"assert":             {"assert.md", "docs_assert.md"},
 		"file_read":          {"file_read.md", "docs_file_read.md"},
 		"file_save":          {"file_save.md", "docs_file_save.md"},
@@ -1772,6 +1772,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("/api/files/quick", s.requireAuth(s.handleQuickFiles))
 	mux.HandleFunc("/api/docs/connection-strings", s.requireAuth(s.handleConnectionStringsDoc))
 	mux.HandleFunc("/api/docs/http-client", s.requireAuth(s.handleHttpClientDoc))
+	mux.HandleFunc("/api/docs/kafka", s.requireAuth(s.handleComponentDoc))
 	mux.HandleFunc("/api/docs/component", s.requireAuth(s.handleComponentDoc))
 	mux.HandleFunc("/api/docs/assert", s.requireAuth(s.handleComponentDoc))
 	mux.HandleFunc("/api/docs/file-read", s.requireAuth(s.handleComponentDoc))

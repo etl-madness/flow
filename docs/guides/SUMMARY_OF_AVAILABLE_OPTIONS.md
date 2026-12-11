@@ -114,7 +114,7 @@ The `<flow>` element is the pipeline's main execution container. Its child nodes
 | Attribute / field | Mandatory | Description |
 | --- | --- | --- |
 | attributes | No | The `<flow>` element does not define any attributes. |
-| pipeline nodes | No | Zero or more executable child elements, including `sql`, `sql_bulk`, `assert`, `http_client`, `template`, file, Excel, path-extraction, group, conditional, loop, and parallel nodes. |
+| pipeline nodes | No | Zero or more executable child elements, including `sql`, `sql_bulk`, `assert`, `http_client`, `kafka`, `template`, file, Excel, path-extraction, group, conditional, loop, and parallel nodes. |
 
 Notes:
 - `<flow>` is optional in the pipeline schema, but it is normally used to contain the pipeline's executable work.
@@ -558,6 +558,31 @@ The `<http_client>` element sends an HTTP request and can store its response bod
 | `tls_insecure_skip_verify` | No | Disables TLS certificate verification. Use only for trusted development or test endpoints. |
 | `tls_handshake_timeout` | No | Maximum TLS handshake duration. |
 | `tls_server_name` | No | Server name used for TLS SNI and certificate verification. |
+
+#### `<kafka>`
+
+The `<kafka>` element performs one bounded Kafka read or write. Broker credentials and other secrets should come from the registry/variable configuration.
+
+| Attribute / field | Mandatory | Description |
+| --- | --- | --- |
+| `id` | No | Unique identifier. If omitted, Flow generates `kafka_N`. |
+| `operation` | Yes | `read` or `write`. |
+| `brokers` | Yes | Comma-separated Kafka broker addresses. Supports variable interpolation. |
+| `topic` | Yes | Kafka topic name. Supports variable interpolation. |
+| `group` | Read only | Required consumer group for read operations. |
+| `start_offset` | No | Read start offset: `earliest` or `latest`. |
+| `input_variable` | Write | Variable payload source for variable-backed writes. |
+| `output_variable` | Read | Variable receiving payloads for variable-backed reads. |
+| `db` | Conditional | Registered database for Kafka-to-SQL reads or SQL-to-Kafka writes. |
+| `target_table` | Read with `db` | Pre-existing table receiving Kafka messages. |
+| `timeout` | No | Bounded operation timeout such as `30s` or `5m`. |
+| `max_messages` | No | Maximum messages consumed by a read. |
+| `max_message_bytes` | No | Maximum bytes per message. |
+| `max_batch_bytes` | No | Maximum bytes per batch. |
+| `tls` | No | Enables TLS transport. |
+| `tls_*` / `sasl_*` | No | TLS certificate/server-name and SASL authentication settings. |
+
+Database writes require a `SELECT` query. Database reads require a pre-existing target table. Kafka and SQL transactions are not atomic.
 | `tls_min_version` / `tls_max_version` | No | Minimum or maximum permitted TLS version. |
 | `disable_keep_alives` / `disable_compression` | No | Disable connection reuse or automatic compression handling. |
 | `max_idle_conns` / `max_idle_conns_per_host` / `max_conns_per_host` | No | Connection-pool limits. |

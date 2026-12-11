@@ -21,6 +21,7 @@ func TestNodeIdentityForKinds(t *testing.T) {
 		{flow.NodeExcelWrite, "excel_write"}, {flow.NodeXMLXPath, "xml_xpath"}, {flow.NodeJSONPath, "json_path"},
 		{flow.NodeYAMLPath, "yaml_path"}, {flow.NodeGroup, "group"}, {flow.NodeParallel, "parallel"},
 		{flow.NodeIf, "if"}, {flow.NodeForEach, "foreach"}, {flow.NodeWhile, "while"},
+		{flow.NodeKafka, "kafka"},
 	} {
 		t.Run(tc.want, func(t *testing.T) {
 			got, id := nodeIdentityFromAST(flow.PipelineNode{Kind: tc.kind})

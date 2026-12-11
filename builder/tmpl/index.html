@@ -1608,6 +1608,11 @@
                 btn.title = 'Open HTTP / REST Client reference documentation and examples';
                 btn.onclick = () => openHttpDocsModal();
                 btn.classList.remove('hidden');
+            } else if (nodeType === 'kafka') {
+                btn.innerHTML = '<span>📖 Kafka Guide</span>';
+                btn.title = 'Open Kafka read/write, SQL integration, TLS, SASL, and examples guide';
+                btn.onclick = () => openDocModal('kafka');
+                btn.classList.remove('hidden');
             } else if (nodeType === 'database' || nodeType === 'sql' || nodeType === 'sql_bulk') {
                 btn.innerHTML = '<span>📖 DB Guide</span>';
                 btn.title = 'Open database connection strings and driver guide';
@@ -2122,6 +2127,8 @@
                     labelExtra = '<button type="button" onclick="openDbDocsModal(getModalCurrentDriver())" class="text-[11px] text-cyan-400 hover:text-cyan-300 font-medium underline underline-offset-2 cursor-pointer flex items-center space-x-1" title="View documentation, connection string parameters, and real-world examples from database_connection_strings.md"><span>📖 Connection String Guide</span></button>';
                 } else if ((f.name === 'uri' || f.name === 'url') && (meta.type === 'http_client' || meta.tag === 'http_client')) {
                     labelExtra = '<button type="button" onclick="openHttpDocsModal()" class="text-[11px] text-cyan-400 hover:text-cyan-300 font-medium underline underline-offset-2 cursor-pointer flex items-center space-x-1" title="View HTTP Client documentation, headers, and request examples from docs/http_client.md"><span>📖 HTTP Client Guide</span></button>';
+                } else if ((f.name === 'operation' || f.name === 'brokers' || f.name === 'topic' || f.name === 'db' || f.name === 'input_variable' || f.name === 'output_variable') && meta.type === 'kafka') {
+                    labelExtra = '<button type="button" onclick="openDocModal(\'kafka\')" class="text-[11px] text-cyan-400 hover:text-cyan-300 font-medium underline underline-offset-2 cursor-pointer flex items-center space-x-1" title="View Kafka read/write, SQL integration, TLS, SASL, and security guidance"><span>📖 Kafka Guide</span></button>';
                 } else if (f.name === 'headers' && (meta.type === 'http_client' || meta.tag === 'http_client')) {
                     labelExtra = '<button type="button" onclick="openHttpDocsModal(\'headers\')" class="text-[11px] text-cyan-400 hover:text-cyan-300 font-medium underline underline-offset-2 cursor-pointer flex items-center space-x-1" title="View HTTP request headers and authentication reference"><span>Header Reference ↗</span></button>';
                 } else if ((f.name === 'operator' || f.name === 'input_variable') && meta.type === 'assert') {
@@ -5125,6 +5132,13 @@
                 icon: '🔀',
                 desc: 'Conditional routing, dynamic predicates, then/else branch execution, and inline step condition gates',
                 endpoint: '/api/docs/if'
+            },
+            'kafka': {
+                title: 'Kafka Read / Write Guide',
+                filename: 'docs/kafka.md',
+                icon: '📨',
+                desc: 'Bounded Kafka reads and writes, variable payloads, SQL integration, TLS, SASL, and transaction caveats',
+                endpoint: '/api/docs/kafka'
             },
             'lock': {
                 title: 'Distributed Lock Container Guide (<lock>)',
