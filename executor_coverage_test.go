@@ -36,6 +36,115 @@ func main() { fmt.Println(vars.GetString("message")) }`,
 	}
 }
 
+func TestConfinedGoFileOperations(t *testing.T) {
+	parent := t.TempDir()
+	dir := filepath.Join(parent, "root")
+	if err := os.Mkdir(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(parent, "outside"), []byte("outside"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "inside"), []byte("inside"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	symbols := buildConfinementSymbols(dir)
+	for _, name := range []string{"os/exec/exec", "syscall/syscall", "unsafe/unsafe", "plugin/plugin", "runtime/debug/debug"} {
+		if _, ok := symbols[name]; ok {
+			t.Errorf("unsafe package %s is available", name)
+		}
+	}
+	osSymbols := symbols["os/os"]
+	open := osSymbols["Open"].Interface().(func(string) (*os.File, error))
+	openFile := osSymbols["OpenFile"].Interface().(func(string, int, os.FileMode) (*os.File, error))
+	readFile := osSymbols["ReadFile"].Interface().(func(string) ([]byte, error))
+	writeFile := osSymbols["WriteFile"].Interface().(func(string, []byte, os.FileMode) error)
+	create := osSymbols["Create"].Interface().(func(string) (*os.File, error))
+	remove := osSymbols["Remove"].Interface().(func(string) error)
+	removeAll := osSymbols["RemoveAll"].Interface().(func(string) error)
+	mkdir := osSymbols["Mkdir"].Interface().(func(string, os.FileMode) error)
+	mkdirAll := osSymbols["MkdirAll"].Interface().(func(string, os.FileMode) error)
+	stat := osSymbols["Stat"].Interface().(func(string) (os.FileInfo, error))
+	lstat := osSymbols["Lstat"].Interface().(func(string) (os.FileInfo, error))
+	rename := osSymbols["Rename"].Interface().(func(string, string) error)
+
+	for _, tc := range []struct {
+		name string
+		call func() error
+	}{
+		{"open", func() error { _, err := open("../outside"); return err }},
+		{"open file", func() error { _, err := openFile("../outside", os.O_RDONLY, 0); return err }},
+		{"read", func() error { _, err := readFile("../outside"); return err }},
+		{"write", func() error { return writeFile("../outside", []byte("x"), 0600) }},
+		{"create", func() error { _, err := create("../outside"); return err }},
+		{"remove", func() error { return remove("../outside") }},
+		{"remove all", func() error { return removeAll("../outside") }},
+		{"mkdir", func() error { return mkdir("../outside", 0700) }},
+		{"mkdir all", func() error { return mkdirAll("../outside", 0700) }},
+		{"stat", func() error { _, err := stat("../outside"); return err }},
+		{"lstat", func() error { _, err := lstat("../outside"); return err }},
+		{"rename source", func() error { return rename("../outside", "inside") }},
+		{"rename destination", func() error { return rename("inside", "../outside") }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if err := tc.call(); err == nil {
+				t.Fatal("path traversal was allowed")
+			}
+		})
+	}
+
+	if err := mkdir("data", 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := mkdirAll(filepath.Join("data", "nested"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	file, err := create(filepath.Join("data", "nested", "created"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := file.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := writeFile(filepath.Join("data", "nested", "created"), []byte("payload"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	got, err := readFile(filepath.Join("data", "nested", "created"))
+	if err != nil || string(got) != "payload" {
+		t.Fatalf("read confined file: %q, %v", got, err)
+	}
+	for _, fn := range []func(string) (*os.File, error){
+		open,
+		func(path string) (*os.File, error) { return openFile(path, os.O_RDONLY, 0) },
+	} {
+		file, err := fn(filepath.Join("data", "nested", "created"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := file.Close(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, fn := range []func(string) (os.FileInfo, error){stat, lstat} {
+		info, err := fn(filepath.Join("data", "nested", "created"))
+		if err != nil || info.Size() != int64(len("payload")) {
+			t.Fatalf("stat confined file: %v, %v", info, err)
+		}
+	}
+	if err := rename(filepath.Join("data", "nested", "created"), filepath.Join("data", "nested", "renamed")); err != nil {
+		t.Fatal(err)
+	}
+	if err := remove(filepath.Join("data", "nested", "renamed")); err != nil {
+		t.Fatal(err)
+	}
+	if err := removeAll("data"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "data")); !os.IsNotExist(err) {
+		t.Fatalf("directory was not removed: %v", err)
+	}
+}
+
 func TestShellAndDotnetScriptExecution(t *testing.T) {
 	registry := NewRegistry()
 	registry.SetVar("message", "hello")

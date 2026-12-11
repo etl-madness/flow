@@ -1,0 +1,28 @@
+<pipeline>
+    <variables>
+        <variable name="KAFKA_BROKERS" value="localhost:9092" />
+        <variable name="KAFKA_TOPIC" value="flow-example-variable" />
+        <variable name="KAFKA_GROUP" value="flow-example-variable-reader" />
+        <variable name="MESSAGES" value='[{"key":"dXNlcjox","value":"aGVsbG8gZnJvbSBGbG93","headers":[{"key":"source","value":"Zmxvdw=="}]}]' />
+    </variables>
+
+    <flow>
+        <kafka id="publish" operation="write"
+               brokers="{{KAFKA_BROKERS}}" topic="{{KAFKA_TOPIC}}"
+               input_variable="MESSAGES" />
+        <kafka id="consume" operation="read"
+               brokers="{{KAFKA_BROKERS}}" topic="{{KAFKA_TOPIC}}"
+               group="{{KAFKA_GROUP}}" start_offset="earliest"
+               output_variable="RECEIVED_MESSAGES" />
+        <script id="show_messages" language="go"><![CDATA[
+package main
+import (
+    "fmt"
+    "host/vars"
+)
+func main() {
+    fmt.Println(vars.GetString("RECEIVED_MESSAGES"))
+}
+        ]]></script>
+    </flow>
+</pipeline>

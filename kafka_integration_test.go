@@ -55,6 +55,7 @@ func TestKafkaBrokerDatabaseIntegration(t *testing.T) {
 	if brokers == "" || topic == "" {
 		t.Skip("set FLOW_KAFKA_TEST_BROKERS and FLOW_KAFKA_TEST_TOPIC to use a dedicated Kafka topic")
 	}
+
 	registry := NewRegistry()
 	if err := registry.InitDatabases([]DatabaseConfig{{
 		Name: "db", Driver: "sqlite", ConnectionString: filepath.Join(t.TempDir(), "kafka.db"),
@@ -151,5 +152,73 @@ func TestKafkaBrokerDatabaseIntegration(t *testing.T) {
 			t.Fatal("follow-up message was not consumed")
 		}
 		previous = nextPayload
+	}
+}
+
+func TestKafkaExamplePipelinesLive(t *testing.T) {
+	brokers := os.Getenv("FLOW_KAFKA_TEST_BROKERS")
+	topicPrefix := os.Getenv("FLOW_KAFKA_EXAMPLE_TEST_TOPIC_PREFIX")
+	if brokers == "" || topicPrefix == "" {
+		t.Skip("set FLOW_KAFKA_TEST_BROKERS and FLOW_KAFKA_EXAMPLE_TEST_TOPIC_PREFIX to use dedicated Kafka topics")
+	}
+	cases := []struct {
+		file, suffix, key, value string
+		databaseOutput           bool
+	}{
+		{"variable-roundtrip.xml", "variable", "user:1", "hello from Flow", false},
+		{"kafka-to-sqlite.xml", "to-sqlite", "order-1", "order created", true},
+		{"sqlite-to-kafka.xml", "from-sqlite", "order-1", "order created", false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.suffix, func(t *testing.T) {
+			raw, err := os.ReadFile(filepath.Join("docs", "examples", "kafka", tc.file))
+			if err != nil {
+				t.Fatal(err)
+			}
+			cfg, err := ParseXMLConfig(raw)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := ValidateAST(cfg.PreflightNodes, cfg.FlowNodes, cfg.Databases); err != nil {
+				t.Fatal(err)
+			}
+			registry := NewRegistry()
+			if err := registry.InitVariables(cfg.Variables); err != nil {
+				t.Fatal(err)
+			}
+			registry.SetVar("KAFKA_BROKERS", brokers)
+			registry.SetVar("KAFKA_TOPIC", topicPrefix+"-"+tc.suffix)
+			registry.SetVar("KAFKA_GROUP", topicPrefix+"-"+tc.suffix+"-reader")
+			if err := registry.InitDatabases(cfg.Databases); err != nil {
+				t.Fatal(err)
+			}
+			defer registry.CloseDatabases()
+			results, err := NewExecutor(registry).Execute(context.Background(), cfg.FlowNodes)
+			if err != nil {
+				t.Fatalf("run example: %v; results: %+v", err, results)
+			}
+			if tc.databaseOutput {
+				db, err := registry.GetDB("local")
+				if err != nil {
+					t.Fatal(err)
+				}
+				var count int
+				if err := db.QueryRow(`SELECT COUNT(*) FROM kafka_events WHERE "key" = ? AND "value" = ?`,
+					[]byte(tc.key), []byte(tc.value)).Scan(&count); err != nil || count == 0 {
+					t.Fatalf("expected message in SQLite: count=%d error=%v", count, err)
+				}
+				return
+			}
+			var messages []kafkaEnvelope
+			if err := json.Unmarshal([]byte(registry.GetVarString("RECEIVED_MESSAGES")), &messages); err != nil {
+				t.Fatal(err)
+			}
+			for _, message := range messages {
+				if string(message.Key) == tc.key && string(message.Value) == tc.value {
+					return
+				}
+			}
+			t.Fatal("expected message not found in output variable")
+		})
 	}
 }

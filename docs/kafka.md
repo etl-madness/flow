@@ -129,6 +129,54 @@ Use database credentials with read-only permissions for this source. A SELECT
 can invoke database functions with side effects; SQL syntax validation is not a
 substitute for database permissions.
 
+### Runnable local examples
+
+These complete pipelines target a plaintext Kafka broker on `localhost:9092`:
+
+- [Variable round trip](examples/kafka/variable-roundtrip.xml): publish a JSON
+  message variable and read it into another variable.
+- [Kafka to SQLite](examples/kafka/kafka-to-sqlite.xml): publish a message and
+  load it into SQLite within a transaction.
+- [SQLite to Kafka](examples/kafka/sqlite-to-kafka.xml): publish an outbox
+  SELECT and read the resulting message into a variable.
+
+The following PowerShell commands run from the repository root and require Go,
+Docker, and a running broker. If you have the local, untracked
+`private\docker-compose-kafka.yml`, you can start it with the command below.
+Skip this step if your broker is already running; do not recreate it just to
+run the examples.
+
+```powershell
+docker compose -p flow -f .\private\docker-compose-kafka.yml up -d
+```
+
+For that Compose container, create the example topics if they do not already
+exist:
+
+```powershell
+$topics = @('flow-example-variable', 'flow-example-to-sqlite', 'flow-example-from-sqlite')
+foreach ($topic in $topics) {
+    docker exec kafka bash -lc "cd opt; cd kafka; cd bin; bash kafka-topics.sh --bootstrap-server localhost:9092 --create --if-not-exists --topic $topic --partitions 1 --replication-factor 1"
+}
+```
+
+Run each example with the included runner:
+
+```powershell
+go run .\docs\examples\kafka .\docs\examples\kafka\variable-roundtrip.xml
+go run .\docs\examples\kafka .\docs\examples\kafka\kafka-to-sqlite.xml
+go run .\docs\examples\kafka .\docs\examples\kafka\sqlite-to-kafka.xml
+```
+
+The broker address, topic, and consumer group are variables at the top of each
+XML file and can be changed for another environment. These examples use
+plaintext without authentication and are intended only for local testing.
+Topics, messages, and consumer-group offsets persist on the broker; each run
+publishes another message. Successful reads commit offsets automatically, so
+subsequent runs continue from the committed position. Old unconsumed messages
+may also be returned. Each SQLite database is in memory and disappears when
+its pipeline exits.
+
 ## Delivery and transactions
 
 Consumer auto-commit is disabled. Variable output is stored before offsets are
@@ -169,3 +217,10 @@ and a dedicated, pre-existing topic, then run
 The tests publish messages and create consumer groups on that topic. They cover
 variable and database sources and destinations, transaction rollback, and
 offset commits. Use a fresh topic with fewer than 1,000 existing messages.
+
+The runnable examples also have an opt-in live test. Set
+`FLOW_KAFKA_TEST_BROKERS` and `FLOW_KAFKA_EXAMPLE_TEST_TOPIC_PREFIX`, and
+pre-create three dedicated topics by appending `-variable`, `-to-sqlite`, and
+`-from-sqlite` to that prefix. Run
+`go test -run '^TestKafkaExamplePipelinesLive$' .`. This publishes messages
+and creates a `<topic>-reader` consumer group for each topic.

@@ -75,3 +75,27 @@ func TestKafkaNodeSchema(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestKafkaExamplePipelinesParse(t *testing.T) {
+	for _, name := range []string{"variable-roundtrip.xml", "kafka-to-sqlite.xml", "sqlite-to-kafka.xml"} {
+		t.Run(name, func(t *testing.T) {
+			path := filepath.Join("docs", "examples", "kafka", name)
+			raw, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			cfg, err := ParseXMLConfig(raw)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := ValidateAST(cfg.PreflightNodes, cfg.FlowNodes, cfg.Databases); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := exec.LookPath("xmllint"); err == nil {
+				if err := ValidateXSD(path, filepath.Join("xsd", "pipeline.xsd")); err != nil {
+					t.Fatal(err)
+				}
+			}
+		})
+	}
+}

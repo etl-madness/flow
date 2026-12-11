@@ -194,6 +194,66 @@ func TestExecuteKafkaProducePartialFailure(t *testing.T) {
 	}
 }
 
+func TestKafkaProduceAcknowledgmentValidation(t *testing.T) {
+	registry := NewRegistry()
+	registry.SetVar("messages", `[{"value":null},{"value":null}]`)
+	elem := kafkaProduceTestElement()
+	elem.InputVar = "messages"
+	for _, tc := range []struct {
+		name      string
+		results   func([]*kgo.Record) kgo.ProduceResults
+		wantCount int
+		wantError string
+	}{
+		{"missing acknowledgment", func(records []*kgo.Record) kgo.ProduceResults {
+			return kgo.ProduceResults{{Record: records[0]}}
+		}, 1, "returned 1 results for 2 messages"},
+		{"nil record", func(records []*kgo.Record) kgo.ProduceResults {
+			return kgo.ProduceResults{{Record: nil}, {Record: records[1]}}
+		}, 1, "no record"},
+		{"extra acknowledgment", func(records []*kgo.Record) kgo.ProduceResults {
+			return kgo.ProduceResults{{Record: records[0]}, {Record: records[1]}, {Record: records[0]}}
+		}, 2, "more results than messages"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			count, err := NewExecutor(registry).executeKafkaProduce(context.Background(), elem,
+				kafkaProducerFunc(func(_ context.Context, records ...*kgo.Record) kgo.ProduceResults {
+					return tc.results(records)
+				}))
+			if count != tc.wantCount || err == nil || !strings.Contains(err.Error(), tc.wantError) {
+				t.Fatalf("count=%d error=%v; want count=%d error containing %q", count, err, tc.wantCount, tc.wantError)
+			}
+		})
+	}
+}
+
+func TestKafkaProduceInputTypesAndEmptyBatch(t *testing.T) {
+	elem := kafkaProduceTestElement()
+	elem.InputVar = "messages"
+	registry := NewRegistry()
+	for _, tc := range []struct {
+		name  string
+		value any
+		want  string
+	}{
+		{"bytes", []byte(`[]`), ""},
+		{"raw JSON", json.RawMessage(`[]`), ""},
+		{"unsupported", 42, "must contain JSON"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			registry.SetVar("messages", tc.value)
+			count, err := NewExecutor(registry).executeKafkaProduce(context.Background(), elem,
+				kafkaProducerFunc(func(context.Context, ...*kgo.Record) kgo.ProduceResults {
+					t.Fatal("producer called for empty or invalid input")
+					return nil
+				}))
+			if count != 0 || (tc.want == "" && err != nil) || (tc.want != "" && (err == nil || !strings.Contains(err.Error(), tc.want))) {
+				t.Fatalf("count=%d error=%v, want %q", count, err, tc.want)
+			}
+		})
+	}
+}
+
 func TestExecuteKafkaProduceQueryFailures(t *testing.T) {
 	db, err := sql.Open("sqlite", ":memory:")
 	if err != nil {
@@ -229,6 +289,46 @@ func TestExecuteKafkaProduceQueryFailures(t *testing.T) {
 		if err == nil || count != 0 || called {
 			t.Fatalf("query failure was not rejected for %q: count=%d err=%v called=%v", query, count, err, called)
 		}
+	}
+}
+
+func TestKafkaProduceQueryValidation(t *testing.T) {
+	db, err := sql.Open("sqlite", ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	registry := NewRegistry()
+	registry.dbRegistry["source"] = DBHandle{Conn: db, Driver: "sqlite"}
+	for _, tc := range []struct {
+		name, query, want string
+		edit              func(*KafkaElement)
+	}{
+		{"duplicate column", `SELECT NULL AS key, NULL AS key, NULL AS headers, NULL AS timestamp`, "duplicate", nil},
+		{"unexpected column", `SELECT NULL AS other, NULL AS value, NULL AS headers, NULL AS timestamp`, "unexpected", nil},
+		{"invalid key", `SELECT 1 AS key, NULL AS value, NULL AS headers, NULL AS timestamp`, "key column", nil},
+		{"invalid value", `SELECT NULL AS key, 1 AS value, NULL AS headers, NULL AS timestamp`, "value column", nil},
+		{"invalid headers", `SELECT NULL AS key, NULL AS value, 1 AS headers, NULL AS timestamp`, "headers column", nil},
+		{"invalid timestamp", `SELECT NULL AS key, NULL AS value, NULL AS headers, 1 AS timestamp`, "timestamp column", nil},
+		{"too many rows", `SELECT NULL AS key, NULL AS value, NULL AS headers, NULL AS timestamp UNION ALL SELECT NULL, NULL, NULL, NULL`, "max_messages", func(e *KafkaElement) { e.MaxMessages = 1 }},
+		{"oversize message", `SELECT NULL AS key, '0123456789' AS value, NULL AS headers, NULL AS timestamp`, "max_message_bytes", func(e *KafkaElement) { e.MaxMessageBytes = 64 }},
+		{"oversize batch", `SELECT NULL AS key, '0123456789' AS value, NULL AS headers, NULL AS timestamp UNION ALL SELECT NULL, '0123456789', NULL, NULL`, "max_batch_bytes", func(e *KafkaElement) { e.MaxBatchBytes, e.MaxMessageBytes = 130, 100 }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			elem := kafkaProduceTestElement()
+			elem.DBName, elem.Query = "source", tc.query
+			if tc.edit != nil {
+				tc.edit(&elem)
+			}
+			count, err := NewExecutor(registry).executeKafkaProduce(context.Background(), elem,
+				kafkaProducerFunc(func(context.Context, ...*kgo.Record) kgo.ProduceResults {
+					t.Fatal("producer called for invalid query output")
+					return nil
+				}))
+			if count != 0 || err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("count=%d error=%v, want %q", count, err, tc.want)
+			}
+		})
 	}
 }
 

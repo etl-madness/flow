@@ -1,0 +1,43 @@
+<pipeline>
+    <variables>
+        <variable name="KAFKA_BROKERS" value="localhost:9092" />
+        <variable name="KAFKA_TOPIC" value="flow-example-to-sqlite" />
+        <variable name="KAFKA_GROUP" value="flow-example-to-sqlite-reader" />
+        <variable name="MESSAGES" value='[{"key":"b3JkZXItMQ==","value":"b3JkZXIgY3JlYXRlZA==","headers":[{"key":"source","value":"Zmxvdw=="}]}]' />
+    </variables>
+    <databases>
+        <database name="local" driver="sqlite" connection_string=":memory:" max_open_conns="1" />
+    </databases>
+
+    <flow>
+        <sql id="create_table" db="local"><![CDATA[
+            CREATE TABLE kafka_events (
+                "topic" TEXT NOT NULL, "partition" INTEGER NOT NULL,
+                "offset" INTEGER NOT NULL, "timestamp" TEXT NOT NULL,
+                "key" BLOB, "value" BLOB, "headers" TEXT NOT NULL
+            )
+        ]]></sql>
+        <kafka id="publish" operation="write"
+               brokers="{{KAFKA_BROKERS}}" topic="{{KAFKA_TOPIC}}"
+               input_variable="MESSAGES" />
+        <group id="load_in_transaction" transaction="true" db="local">
+            <kafka id="consume_to_sqlite" operation="read"
+                   brokers="{{KAFKA_BROKERS}}" topic="{{KAFKA_TOPIC}}"
+                   group="{{KAFKA_GROUP}}" start_offset="earliest"
+                   db="local" target_table="kafka_events" />
+        </group>
+        <sql id="count_rows" db="local" output_variable="ROW_COUNT">
+            SELECT COUNT(*) FROM kafka_events
+        </sql>
+        <script id="show_count" language="go"><![CDATA[
+package main
+import (
+    "fmt"
+    "host/vars"
+)
+func main() {
+    fmt.Println("Rows written to SQLite:", vars.GetString("ROW_COUNT"))
+}
+        ]]></script>
+    </flow>
+</pipeline>

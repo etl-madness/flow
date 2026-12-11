@@ -1,8 +1,18 @@
 package flow
 
 import (
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/tls"
+	"crypto/x509"
+	"encoding/pem"
+	"math/big"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestBuildKafkaConnectionOptionsDefaults(t *testing.T) {
@@ -133,5 +143,71 @@ func TestBuildKafkaConnectionOptionsErrorsDoNotExposePassword(t *testing.T) {
 	}
 	if strings.Contains(err.Error(), password) {
 		t.Fatalf("error exposed SASL password: %v", err)
+	}
+}
+
+func TestKafkaTLSCertificateFiles(t *testing.T) {
+	dir := t.TempDir()
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	template := &x509.Certificate{
+		SerialNumber: big.NewInt(1), NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(time.Hour),
+		IsCA: true, BasicConstraintsValid: true, KeyUsage: x509.KeyUsageCertSign | x509.KeyUsageDigitalSignature,
+	}
+	certDER, err := x509.CreateCertificate(rand.Reader, template, template, &key.PublicKey, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	keyDER, err := x509.MarshalPKCS8PrivateKey(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	certFile := filepath.Join(dir, "client.crt")
+	keyFile := filepath.Join(dir, "client.key")
+	invalidFile := filepath.Join(dir, "invalid.pem")
+	for path, content := range map[string][]byte{
+		certFile:    pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: certDER}),
+		keyFile:     pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: keyDER}),
+		invalidFile: []byte("not a certificate"),
+	} {
+		if err := os.WriteFile(path, content, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	cfg, err := buildKafkaTLSConfig(KafkaConnectionConfig{
+		TLSServerName: "broker.example", TLSCAFile: certFile, TLSCertFile: certFile, TLSKeyFile: keyFile,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.MinVersion != tls.VersionTLS12 || cfg.ServerName != "broker.example" ||
+		cfg.RootCAs == nil || len(cfg.Certificates) != 1 || len(cfg.Certificates[0].Certificate) != 1 {
+		t.Fatalf("unexpected TLS configuration: %+v", cfg)
+	}
+	cert, err := x509.ParseCertificate(certDER)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := cert.Verify(x509.VerifyOptions{Roots: cfg.RootCAs, KeyUsages: []x509.ExtKeyUsage{x509.ExtKeyUsageAny}}); err != nil {
+		t.Fatalf("configured CA did not trust certificate: %v", err)
+	}
+	for _, tc := range []struct {
+		name   string
+		config KafkaConnectionConfig
+		want   string
+	}{
+		{"invalid server name", KafkaConnectionConfig{TLSServerName: "bad host"}, "server name"},
+		{"invalid CA", KafkaConnectionConfig{TLSCAFile: invalidFile}, "no valid certificates"},
+		{"invalid client key", KafkaConnectionConfig{TLSCertFile: certFile, TLSKeyFile: invalidFile}, "client certificate"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := buildKafkaTLSConfig(tc.config)
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("TLS configuration error = %v, want %q", err, tc.want)
+			}
+		})
 	}
 }
