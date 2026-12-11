@@ -2291,6 +2291,13 @@ func (e *Executor) executeNodes(ctx context.Context, nodes []PipelineNode, resul
 			hasErr = e.executeXMLXPathNode(nodeCtx, *node.XmlXPath, &nodeResults)
 		case NodeHTTPClient:
 			hasErr = e.executeHTTPClientNode(nodeCtx, *node.HTTPClient, &nodeResults)
+		case NodeKafka:
+			if node.Kafka != nil {
+				hasErr = e.executeKafkaNode(nodeCtx, *node.Kafka, &nodeResults)
+			} else {
+				e.appendResult(&nodeResults, ScriptResult{ReturnCode: "kafka node is missing its configuration"})
+				hasErr = true
+			}
 		case NodeScript:
 			hasErr = e.executeScriptNode(nodeCtx, *node.Script, &nodeResults)
 
@@ -2418,21 +2425,11 @@ func (e *Executor) executeNodes(ctx context.Context, nodes []PipelineNode, resul
 						e.pushTx(node.DBName, tx)
 					}
 
+					txCtx, callbackFrame := newTransactionFrame(txCtx, node.DBName)
 					func() {
 						committed := false
+						defer callbackFrame.cleanup()
 						defer func() {
-							if r := recover(); r != nil {
-								if isNestedOnSameDB {
-									if savepointName != "" {
-										rollbackSQL := rollbackSavepointSQL(driver, savepointName)
-										_, _ = existingTx.ExecContext(context.Background(), rollbackSQL)
-									}
-								} else if tx != nil && !committed {
-									_ = tx.Rollback()
-								}
-								e.popTx(node.DBName)
-								panic(r)
-							}
 							if !committed {
 								if isNestedOnSameDB {
 									if savepointName != "" {
@@ -2457,6 +2454,13 @@ func (e *Executor) executeNodes(ctx context.Context, nodes []PipelineNode, resul
 									_, _ = existingTx.ExecContext(txCtx, relSQL)
 								}
 							}
+							if !callbackFrame.transfer() {
+								e.appendResult(&nodeResults, ScriptResult{
+									ScriptID: node.GroupID, ReturnCode: "failed to transfer transaction callbacks to parent transaction",
+								})
+								hasErr = true
+								return
+							}
 							committed = true
 							e.popTx(node.DBName)
 						} else {
@@ -2471,6 +2475,12 @@ func (e *Executor) executeNodes(ctx context.Context, nodes []PipelineNode, resul
 							}
 							committed = true
 							e.popTx(node.DBName)
+							if err := callbackFrame.commit(txCtx); err != nil {
+								e.appendResult(&nodeResults, ScriptResult{
+									ScriptID: node.GroupID, ReturnCode: fmt.Sprintf("failed to commit transaction callbacks: %v", err),
+								})
+								hasErr = true
+							}
 						}
 					}()
 				} else {

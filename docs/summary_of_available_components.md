@@ -556,6 +556,13 @@ Notes:
 - Supply one XML source (`file` or `input_variable`), one XPath expression, and `output_variable`.
 - Extracted output is stored in `output_variable` and in `LAST_OUTPUT`.
 
+#### `<kafka>`
+
+Reads bounded Kafka batches into a variable or database, or publishes messages
+from a variable or database SELECT. Supports consumer groups, TLS and SASL.
+See the [Kafka guide](kafka.md) for configuration, examples and delivery
+guarantees.
+
 #### `<http_client>`
 
 The `<http_client>` element sends an HTTP request and can store its response body and status code in pipeline variables.
