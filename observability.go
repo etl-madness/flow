@@ -856,6 +856,11 @@ func redactErrorMessage(message string) string {
 
 func nodeIdentity(node PipelineNode) (string, string) {
 	switch node.Kind {
+	case NodeKafka:
+		if node.Kafka != nil {
+			return "kafka", node.Kafka.ID
+		}
+		return "kafka", ""
 	case NodeKV:
 		if node.KV != nil {
 			return "kv", node.KV.ID

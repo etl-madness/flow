@@ -34,6 +34,10 @@ func ValidateAST(preflightNodes []PipelineNode, flowNodes []PipelineNode, regist
 		}
 		for _, n := range nodes {
 			switch n.Kind {
+			case NodeKafka:
+				if n.Kafka != nil {
+					checkDB(n.Kafka.DBName)
+				}
 			case NodeSQL:
 				if n.SQL != nil {
 					checkDB(n.SQL.DBName)
@@ -88,6 +92,24 @@ func ValidateAST(preflightNodes []PipelineNode, flowNodes []PipelineNode, regist
 	inspect = func(nodes []PipelineNode, activePinnedDBs map[string]bool) {
 		for _, node := range nodes {
 			switch node.Kind {
+			case NodeKafka:
+				k := node.Kafka
+				if k == nil {
+					errs = append(errs, "kafka node is missing its configuration")
+					break
+				}
+				if k.ID != "" {
+					if knownIDs[k.ID] {
+						errs = append(errs, fmt.Sprintf("duplicate ID found: '%s'", k.ID))
+					}
+					knownIDs[k.ID] = true
+				}
+				if k.DBName != "" && !definedDBs[k.DBName] {
+					errs = append(errs, fmt.Sprintf("kafka node '%s' references unregistered database '%s'", k.ID, k.DBName))
+				}
+				for _, message := range validateKafkaElement(*k) {
+					errs = append(errs, fmt.Sprintf("kafka node '%s': %s", k.ID, message))
+				}
 			case NodeKV:
 				k := node.KV
 				if k != nil {

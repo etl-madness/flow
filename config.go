@@ -155,6 +155,7 @@ const (
 	NodeLock       // Distributed mutual-exclusion lock container
 	NodeHDFS       // HDFS / WebHDFS distributed filesystem operation
 	NodeHadoopJob  // YARN / Apache Livy Hadoop job submission node
+	NodeKafka      // Kafka read or write operation
 )
 
 // PipelineNode is an AST node in the pipeline execution tree.
@@ -192,6 +193,7 @@ type PipelineNode struct {
 	Lock          *LockElement         // Distributed lock container payload
 	HDFS          *HDFSElement         // HDFS / WebHDFS operation payload
 	HadoopJob     *HadoopJobElement    // YARN / Apache Livy job payload
+	Kafka         *KafkaElement        // Kafka operation payload
 }
 
 // HDFSElement represents an <hdfs> filesystem step (list, get, put, mkdir, delete, move, stat).
@@ -580,6 +582,17 @@ func parseNodeElement(decoder *xml.Decoder, se xml.StartElement, scriptIndex *in
 	elemName := strings.ToLower(se.Name.Local)
 
 	switch elemName {
+	case "kafka":
+		var elem KafkaElement
+		if err := decoder.DecodeElement(&elem, &se); err != nil {
+			return nil, fmt.Errorf("invalid kafka node: %w", err)
+		}
+		if elem.ID == "" {
+			elem.ID = fmt.Sprintf("kafka_%d", *scriptIndex)
+			(*scriptIndex)++
+		}
+		return &PipelineNode{Kind: NodeKafka, Kafka: &elem}, nil
+
 	// In config.go -> parseNodeElement switch elemName
 	case "kv":
 		var elem KVElement

@@ -1,0 +1,45 @@
+<pipeline>
+    <variables>
+        <variable name="KAFKA_BROKERS" value="localhost:9092" />
+        <variable name="KAFKA_TOPIC" value="flow-example-from-sqlite" />
+        <variable name="KAFKA_GROUP" value="flow-example-from-sqlite-reader" />
+    </variables>
+    <databases>
+        <database name="local" driver="sqlite" connection_string=":memory:" max_open_conns="1" />
+    </databases>
+
+    <flow>
+        <sql id="create_outbox" db="local"><![CDATA[
+            CREATE TABLE kafka_outbox (
+                "key" BLOB, "value" BLOB, "headers" TEXT, "timestamp" TEXT
+            )
+        ]]></sql>
+        <sql id="seed_outbox" db="local"><![CDATA[
+            INSERT INTO kafka_outbox ("key", "value", "headers", "timestamp")
+            VALUES (
+                CAST('order-1' AS BLOB),
+                CAST('order created' AS BLOB),
+                '[{"key":"source","value":"c3FsaXRl"}]',
+                '2026-01-01T00:00:00Z'
+            )
+        ]]></sql>
+        <kafka id="publish_from_sqlite" operation="write"
+               brokers="{{KAFKA_BROKERS}}" topic="{{KAFKA_TOPIC}}" db="local"><![CDATA[
+            SELECT "key", "value", "headers", "timestamp" FROM kafka_outbox
+        ]]></kafka>
+        <kafka id="verify" operation="read"
+               brokers="{{KAFKA_BROKERS}}" topic="{{KAFKA_TOPIC}}"
+               group="{{KAFKA_GROUP}}" start_offset="earliest"
+               output_variable="RECEIVED_MESSAGES" />
+        <script id="show_messages" language="go"><![CDATA[
+package main
+import (
+    "fmt"
+    "host/vars"
+)
+func main() {
+    fmt.Println(vars.GetString("RECEIVED_MESSAGES"))
+}
+        ]]></script>
+    </flow>
+</pipeline>

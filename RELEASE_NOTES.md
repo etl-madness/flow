@@ -1,3 +1,40 @@
+# Release Notes - Flow Pipeline & ETL Engine (v1.5.2)
+
+## Apache Kafka Support
+
+- Added the `<kafka>` node and XML schema validation for bounded reads from a
+  topic into a variable or an existing database table, and writes from a
+  variable or database SELECT to a topic.
+- Variable messages use JSON arrays with base64-encoded key, value, and header
+  bytes; explicit `null` values support Kafka tombstones. Database reads retain
+  message metadata and headers, and database writes use the query's `key`,
+  `value`, `headers`, and `timestamp` columns.
+- Configure broker addresses, topics, consumer groups, starting offsets,
+  operation timeouts, and message and batch limits through node attributes.
+  TLS supports CA and client certificates; SASL supports PLAIN, SCRAM-SHA-256,
+  and SCRAM-SHA-512 over TLS. Connection attributes support variable
+  interpolation.
+- Variable reads commit consumer-group offsets after storing output. Database
+  reads commit offsets after the SQL transaction commits, including after the
+  outermost matching transaction group; rollback does not commit offsets.
+  Kafka and SQL commits are not atomic, so database consumers should handle
+  possible redelivery. A later pipeline failure can occur after variable
+  offsets have already been committed.
+- Writes use an idempotent producer and wait for acknowledgments from all
+  in-sync replicas. Application-level retries after failed or ambiguous
+  acknowledgments can still produce duplicates; Kafka writes are not rolled
+  back with a database transaction.
+- Clients connect to Kafka brokers directly; no ZooKeeper connection is
+  required, whether the cluster uses ZooKeeper or KRaft.
+- Added unit and opt-in broker integration tests, plus runnable
+  [variable round-trip](docs/examples/kafka/variable-roundtrip.xml),
+  [Kafka-to-SQLite](docs/examples/kafka/kafka-to-sqlite.xml), and
+  [SQLite-to-Kafka](docs/examples/kafka/sqlite-to-kafka.xml) examples.
+  See the [Kafka guide](docs/kafka.md) for configuration, delivery semantics,
+  setup, and test instructions.
+
+---
+
 # Release Notes - Flow Pipeline & ETL Engine (v1.5.0)
 
 ## Overview
