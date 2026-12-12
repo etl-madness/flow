@@ -186,6 +186,8 @@ func renderNodeXML(node PipelineNode, indent string) string {
 		"batch_size", "stage_store", "stage_prefix", "stage_format",
 		"tablock", "check_constraints", "fire_triggers", "keep_nulls",
 		"header", "op", "bucket", "target_bucket", "key",
+		"operation", "brokers", "topic", "group", "start_offset", "max_messages", "max_message_bytes", "max_batch_bytes",
+		"tls", "tls_ca_file", "tls_cert_file", "tls_key_file", "tls_server_name", "sasl_mechanism", "sasl_username", "sasl_password",
 		"remote_path", "local_path", "dest_path", "overwrite", "recursive",
 		"engine", "uri", "url", "method", "headers", "content_type", "data",
 		"auth", "user", "password", "spn", "keytab", "ccache", "principal", "realm", "krb5_conf",

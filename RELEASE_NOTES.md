@@ -1,5 +1,12 @@
 # Release Notes
 
+## Release Notes (v1.4.0) - Kafka Integration (`flow v1.5.2`)
+
+- Upgraded and integrated `github.com/etl-madness/flow v1.5.2`, including native `<kafka operation="read|write">` AST execution.
+- Added Kafka node registration and telemetry identity, Mermaid rendering, builder catalog/import/export support, and upstream v1.5.2 XSD definitions.
+- Added variable round-trip, Kafka-to-SQL, SQL-to-Kafka, nested-container, and XSD validation coverage.
+- Documented registry-based secrets, database read/write requirements, and non-atomic Kafka/SQL behavior.
+
 ## Release Notes (v1.3.0) - `flow v1.5.0` Schema & Canonical Variable Attributes (`input_variable`, `output_variable`)
 
 ### Overview

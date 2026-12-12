@@ -584,6 +584,14 @@ func (s *DatabaseSink) registerNodesRecursive(nodes []flow.PipelineNode, parentP
 				}
 				hasTarget = true
 			}
+		case flow.NodeKafka:
+			if node.Kafka != nil && node.Kafka.DBName != "" {
+				target = NodeDBTarget{
+					NodeKind: "kafka",
+					DBName:   node.Kafka.DBName,
+				}
+				hasTarget = true
+			}
 		}
 
 		if hasTarget {
@@ -712,6 +720,11 @@ func nodeIdentityFromAST(node flow.PipelineNode) (string, string) {
 			return "hadoop_job", node.HadoopJob.ID
 		}
 		return "hadoop_job", ""
+	case flow.NodeKafka:
+		if node.Kafka != nil {
+			return "kafka", node.Kafka.ID
+		}
+		return "kafka", ""
 	default:
 		return "unknown", ""
 	}

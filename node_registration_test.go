@@ -23,6 +23,9 @@ func TestRegisterDatabaseNodeTargets(t *testing.T) {
 		{Kind: flow.NodeGroup, GroupID: "transaction", Transaction: true, DBName: "source", Children: []flow.PipelineNode{
 			{Kind: flow.NodeSQL, SQL: &flow.SQLElement{ID: "nested", DBName: "source"}},
 		}},
+		{Kind: flow.NodeKafka, Kafka: &flow.KafkaElement{ID: "consume", DBName: "source"}},
+		{Kind: flow.NodeKafka, Kafka: &flow.KafkaElement{ID: "publish_var", InputVar: "payload"}},
+		{Kind: flow.NodeKafka, Kafka: nil},
 	}
 	sink.RegisterNodes(nodes)
 	for id, want := range map[string]NodeDBTarget{
@@ -30,6 +33,7 @@ func TestRegisterDatabaseNodeTargets(t *testing.T) {
 		"bulk":        {NodeKind: "sql_bulk", DBName: "source", TargetDB: "source"},
 		"get":         {NodeKind: "kv", DBName: "cache"},
 		"copy":        {NodeKind: "kv_bulk", DBName: "cache"},
+		"consume":     {NodeKind: "kafka", DBName: "source"},
 		"transaction": {NodeKind: "group", DBName: "source"},
 		"nested":      {NodeKind: "sql", DBName: "source"},
 	} {
@@ -39,5 +43,8 @@ func TestRegisterDatabaseNodeTargets(t *testing.T) {
 	}
 	if got := sink.nodeTargets["group[4]/sql[0]"]; got.DBName != "source" {
 		t.Fatalf("nested path target = %+v", got)
+	}
+	if _, ok := sink.nodeTargets["publish_var"]; ok {
+		t.Fatal("variable-only Kafka write must not register a database target")
 	}
 }

@@ -344,11 +344,11 @@ func TestGenerateXMLWithNewFeatures(t *testing.T) {
 		{
 			NodeType: "sql_bulk",
 			Attributes: map[string]string{
-				"id":           "CopyTxs",
-				"db":           "source_pg",
-				"target_db":    "dw_mssql",
-				"target_table": "raw_txs",
-				"batch_size":   "25000",
+				"id":              "CopyTxs",
+				"db":              "source_pg",
+				"target_db":       "dw_mssql",
+				"target_table":    "raw_txs",
+				"batch_size":      "25000",
 				"tablock":         "true",
 				"timeout":         "30m",
 				"output_variable": "COPIED_COUNT",
@@ -4056,6 +4056,7 @@ func TestComponentDocsUI(t *testing.T) {
 		`/api/docs/sql-bulk`,
 		`/api/docs/template`,
 		`/api/docs/template-html`,
+		`/api/docs/kafka`,
 		`/api/docs/variable`,
 		`/api/docs/group`,
 		`📖 Assertion Guide`,
@@ -4072,6 +4073,7 @@ func TestComponentDocsUI(t *testing.T) {
 		`🚀 SQL Bulk Guide`,
 		`📄 Template Guide`,
 		`🌐 HTML Template Guide`,
+		`📖 Kafka Guide`,
 		`📦 Variable Guide`,
 		`📦 Group Guide`,
 		`/api/docs/preflight`,
@@ -4138,9 +4140,3 @@ func TestComponentDocsUI(t *testing.T) {
 		t.Errorf("expected canvas_nodes.html to contain openDocModal('preflight')")
 	}
 }
-
-
-
-
-
-

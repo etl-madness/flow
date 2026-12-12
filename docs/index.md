@@ -146,6 +146,7 @@ All documentation in the `docs/` repository is organized below by topic.
 | [**Comparing `<sql>` and `<sql_bulk>`**](sql_and_sql_bulk.md) | Architectural comparison and decision guide for choosing between standard `<sql>` execution and `<sql_bulk>` streaming. |
 | [**Database Transactions & Savepoints**](guides/DATABASE_TRANSACTIONS.md) | Atomic `<group transaction="true">` blocks, dialect-aware nested savepoints, parallel transaction isolation, and bulk copy caveats. |
 | [**Key-Value Store Operations (`<kv>` & `<kv_bulk>`)**](kv.md) | Unified NoSQL interface for **bbolt**, **BadgerDB**, **Redis/Valkey**, and **etcd**, plus SQL-to-KV bulk streaming (`<kv_bulk>`). |
+| [**Kafka Read / Write (`<kafka>`)**](kafka.md) | Bounded Kafka reads and writes with variable payloads or SQL/database integration. |
 | [**DB Select, Template & Stdio Pattern**](db_select_template_stdio.md) | End-to-end guide for querying relational data, formatting rows via `<template>`, and streaming to standard output. |
 
 ---

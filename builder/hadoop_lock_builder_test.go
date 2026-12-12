@@ -153,6 +153,7 @@ func TestBuilderV148DocEndpoints(t *testing.T) {
 		"/api/docs/hadoop-job": "Hadoop Job Execution Guide",
 		"/api/docs/livy":       "Hadoop Job Execution Guide",
 		"/api/docs/yarn-job":   "YARN Job Execution Guide",
+		"/api/docs/kafka":      "KAFKA Node Reference",
 	}
 	for path, wantText := range cases {
 		req := httptest.NewRequest(http.MethodGet, path, nil)

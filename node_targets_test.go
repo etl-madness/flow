@@ -30,6 +30,7 @@ func TestNodeIdentityForPayloads(t *testing.T) {
 		{flow.PipelineNode{Kind: flow.NodeXMLXPath, XmlXPath: &flow.XmlXPathElement{ID: "node"}}, "xml_xpath"},
 		{flow.PipelineNode{Kind: flow.NodeJSONPath, JsonPath: &flow.JsonPathElement{ID: "node"}}, "json_path"},
 		{flow.PipelineNode{Kind: flow.NodeYAMLPath, YamlPath: &flow.YamlPathElement{ID: "node"}}, "yaml_path"},
+		{flow.PipelineNode{Kind: flow.NodeKafka, Kafka: &flow.KafkaElement{ID: "node"}}, "kafka"},
 	}
 	for _, tc := range tests {
 		t.Run(tc.kind, func(t *testing.T) {
