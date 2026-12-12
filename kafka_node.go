@@ -7,9 +7,12 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync"
 	"time"
 
+	"github.com/twmb/franz-go/pkg/kerr"
 	"github.com/twmb/franz-go/pkg/kgo"
+	"github.com/twmb/franz-go/pkg/kmsg"
 )
 
 const (
@@ -18,12 +21,185 @@ const (
 	kafkaDefaultBatchBytes   = 4 << 20
 	kafkaMaximumBatchBytes   = 64 << 20
 	kafkaMaximumMessages     = 10000
+	kafkaDefaultFetchMaxWait = 5 * time.Second
+	kafkaMinFetchMaxWait     = 10 * time.Millisecond
 )
 
 type kafkaConsumer interface {
+	WaitReady(context.Context) error
 	PollRecords(context.Context, int) kgo.Fetches
 	CommitRecords(context.Context, ...*kgo.Record) error
 	CloseAllowingRebalance()
+}
+
+type kafkaGroupReadiness struct {
+	assignedOnce sync.Once
+	assignedCh   chan struct{}
+	errMu        sync.Mutex
+	groupErr     error
+	errNotify    chan struct{}
+}
+
+func newKafkaGroupReadiness() *kafkaGroupReadiness {
+	return &kafkaGroupReadiness{
+		assignedCh: make(chan struct{}),
+		errNotify:  make(chan struct{}, 1),
+	}
+}
+
+func (r *kafkaGroupReadiness) onAssigned(context.Context, *kgo.Client, map[string][]int32) {
+	r.assignedOnce.Do(func() {
+		close(r.assignedCh)
+	})
+}
+
+func (r *kafkaGroupReadiness) OnGroupManageError(err error) {
+	if err == nil || kerr.IsRetriable(err) {
+		return
+	}
+	r.errMu.Lock()
+	r.groupErr = err
+	r.errMu.Unlock()
+	select {
+	case r.errNotify <- struct{}{}:
+	default:
+	}
+}
+
+type kafkaReadClient struct {
+	*kgo.Client
+	topic     string
+	readiness *kafkaGroupReadiness
+}
+
+func (c *kafkaReadClient) WaitReady(ctx context.Context) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	for {
+		req := kmsg.NewPtrMetadataRequest()
+		req.AllowAutoTopicCreation = false
+		reqTopic := kmsg.NewMetadataRequestTopic()
+		reqTopic.Topic = kmsg.StringPtr(c.topic)
+		req.Topics = append(req.Topics, reqTopic)
+		resp, err := req.RequestWith(ctx, c.Client)
+		if err != nil {
+			return err
+		}
+		if len(resp.Topics) == 0 {
+			return fmt.Errorf("metadata response missing topic %q", c.topic)
+		}
+		topicMeta := resp.Topics[0]
+		if topicErr := kerr.ErrorForCode(topicMeta.ErrorCode); topicErr != nil {
+			if errors.Is(topicErr, kerr.LeaderNotAvailable) || errors.Is(topicErr, kerr.ListenerNotFound) {
+				if err := sleepWithContext(ctx, 50*time.Millisecond); err != nil {
+					return err
+				}
+				continue
+			}
+			return fmt.Errorf("topic %q metadata error: %w", c.topic, topicErr)
+		}
+		if len(topicMeta.Partitions) == 0 {
+			return fmt.Errorf("topic %q has no partitions", c.topic)
+		}
+		leaderPending := false
+		for _, p := range topicMeta.Partitions {
+			if partErr := kerr.ErrorForCode(p.ErrorCode); partErr != nil {
+				if errors.Is(partErr, kerr.LeaderNotAvailable) || errors.Is(partErr, kerr.ListenerNotFound) ||
+					errors.Is(partErr, kerr.ReplicaNotAvailable) {
+					leaderPending = true
+					continue
+				}
+				return fmt.Errorf("topic %q partition %d error: %w", c.topic, p.Partition, partErr)
+			}
+		}
+		if !leaderPending {
+			break
+		}
+		if err := sleepWithContext(ctx, 50*time.Millisecond); err != nil {
+			return err
+		}
+	}
+
+	if c.readiness == nil {
+		return nil
+	}
+	for {
+		select {
+		case <-c.readiness.assignedCh:
+			return nil
+		case <-c.readiness.errNotify:
+			c.readiness.errMu.Lock()
+			err := c.readiness.groupErr
+			c.readiness.errMu.Unlock()
+			select {
+			case <-c.readiness.assignedCh:
+				return nil
+			default:
+			}
+			if err != nil {
+				return err
+			}
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+	}
+}
+
+func sleepWithContext(ctx context.Context, d time.Duration) error {
+	timer := time.NewTimer(d)
+	defer timer.Stop()
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-timer.C:
+		return nil
+	}
+}
+
+func buildKafkaConsumerOptions(baseOpts []kgo.Opt, elem KafkaElement, idleDuration time.Duration) ([]kgo.Opt, *kafkaGroupReadiness) {
+	opts := make([]kgo.Opt, len(baseOpts))
+	copy(opts, baseOpts)
+
+	start := kgo.NewOffset().AtStart()
+	if strings.EqualFold(elem.StartOffset, "latest") {
+		start = kgo.NewOffset().AtEnd()
+	}
+
+	var readiness *kafkaGroupReadiness
+	if strings.TrimSpace(elem.Group) != "" {
+		opts = append(opts,
+			kgo.ConsumerGroup(elem.Group),
+			kgo.ConsumeTopics(elem.Topic),
+			kgo.ConsumeResetOffset(start),
+			kgo.DisableAutoCommit(),
+			kgo.BlockRebalanceOnPoll(),
+		)
+		if idleDuration > 0 {
+			readiness = newKafkaGroupReadiness()
+			opts = append(opts, kgo.OnPartitionsAssigned(readiness.onAssigned), kgo.WithHooks(readiness))
+		}
+	} else {
+		opts = append(opts,
+			kgo.ConsumeTopics(elem.Topic),
+			kgo.ConsumeStartOffset(start),
+			kgo.ConsumeResetOffset(start),
+		)
+	}
+
+	opts = append(opts,
+		kgo.FetchMaxBytes(int32(elem.MaxBatchBytes)),
+		kgo.FetchMaxPartitionBytes(int32(elem.MaxBatchBytes)),
+		kgo.AllowIdempotentProduceCancellation(),
+	)
+	if idleDuration > 0 && idleDuration < kafkaDefaultFetchMaxWait {
+		fetchWait := idleDuration
+		if fetchWait < kafkaMinFetchMaxWait {
+			fetchWait = kafkaMinFetchMaxWait
+		}
+		opts = append(opts, kgo.FetchMaxWait(fetchWait))
+	}
+	return opts, readiness
 }
 
 func redactKafkaError(err error, elem KafkaElement) string {
@@ -38,7 +214,7 @@ func redactKafkaError(err error, elem KafkaElement) string {
 
 func kafkaDefaults(elem *KafkaElement) {
 	if elem.Timeout == "" {
-		elem.Timeout = "30s"
+		elem.Timeout = kafkaDefaultTimeout.String()
 	}
 	if elem.MaxMessages == 0 {
 		elem.MaxMessages = kafkaDefaultMessages
@@ -87,6 +263,13 @@ func (e *Executor) executeKafkaNode(ctx context.Context, elem KafkaElement, resu
 	if err != nil || duration <= 0 {
 		return finish(errors.New("invalid Kafka timeout"), 0)
 	}
+	var idleDuration time.Duration
+	if elem.IdleTimeout != "" {
+		idleDuration, err = time.ParseDuration(elem.IdleTimeout)
+		if err != nil || idleDuration <= 0 {
+			return finish(errors.New("invalid Kafka idle_timeout"), 0)
+		}
+	}
 	ctx, cancel := context.WithTimeout(ctx, duration)
 	defer cancel()
 
@@ -109,19 +292,13 @@ func (e *Executor) executeKafkaNode(ctx context.Context, elem KafkaElement, resu
 		return finish(err, 0)
 	}
 	if strings.EqualFold(elem.Operation, "read") {
-		start := kgo.NewOffset().AtStart()
-		if strings.EqualFold(elem.StartOffset, "latest") {
-			start = kgo.NewOffset().AtEnd()
-		}
-		opts = append(opts, kgo.ConsumerGroup(elem.Group), kgo.ConsumeTopics(elem.Topic),
-			kgo.ConsumeResetOffset(start), kgo.DisableAutoCommit(), kgo.BlockRebalanceOnPoll(),
-			kgo.FetchMaxBytes(int32(elem.MaxBatchBytes)), kgo.FetchMaxPartitionBytes(int32(elem.MaxBatchBytes)))
-		opts = append(opts, kgo.AllowIdempotentProduceCancellation())
-		client, err := kgo.NewClient(opts...)
+		consumerOpts, readiness := buildKafkaConsumerOptions(opts, elem, idleDuration)
+		client, err := kgo.NewClient(consumerOpts...)
 		if err != nil {
 			return finish(fmt.Errorf("create Kafka consumer: %w", err), 0)
 		}
-		count, err := e.executeKafkaRead(ctx, elem, client)
+		consumer := &kafkaReadClient{Client: client, topic: elem.Topic, readiness: readiness}
+		count, err := e.executeKafkaRead(ctx, elem, consumer)
 		return finish(err, count)
 	}
 
@@ -152,7 +329,7 @@ func (e *Executor) executeKafkaRead(ctx context.Context, elem KafkaElement, cons
 			consumer.CloseAllowingRebalance()
 		}
 	}()
-	commitTimeout := 30 * time.Second
+	commitTimeout := kafkaDefaultTimeout
 	if elem.Timeout != "" {
 		var err error
 		commitTimeout, err = time.ParseDuration(elem.Timeout)
@@ -160,9 +337,33 @@ func (e *Executor) executeKafkaRead(ctx context.Context, elem KafkaElement, cons
 			return 0, errors.New("invalid Kafka timeout")
 		}
 	}
-	fetches := consumer.PollRecords(ctx, elem.MaxMessages)
+	var idleTimeout time.Duration
+	if elem.IdleTimeout != "" {
+		var err error
+		idleTimeout, err = time.ParseDuration(elem.IdleTimeout)
+		if err != nil || idleTimeout <= 0 {
+			return 0, errors.New("invalid Kafka idle_timeout")
+		}
+	}
+	pollCtx := ctx
+	var pollCancel context.CancelFunc
+	if idleTimeout > 0 {
+		if err := consumer.WaitReady(ctx); err != nil {
+			return 0, fmt.Errorf("Kafka consumer readiness failed: %w", err)
+		}
+		pollCtx, pollCancel = context.WithTimeout(ctx, idleTimeout)
+		defer pollCancel()
+	}
+	fetches := consumer.PollRecords(pollCtx, elem.MaxMessages)
 	if fetchErrs := fetches.Errors(); len(fetchErrs) != 0 {
-		return 0, fmt.Errorf("Kafka fetch failed: %w", fetchErrs[0].Err)
+		if idleTimeout == 0 || ctx.Err() != nil {
+			return 0, fmt.Errorf("Kafka fetch failed: %w", fetchErrs[0].Err)
+		}
+		for _, fe := range fetchErrs {
+			if !errors.Is(fe.Err, context.DeadlineExceeded) {
+				return 0, fmt.Errorf("Kafka fetch failed: %w", fe.Err)
+			}
+		}
 	}
 	if err := ctx.Err(); err != nil {
 		return 0, fmt.Errorf("Kafka fetch canceled: %w", err)
@@ -181,13 +382,14 @@ func (e *Executor) executeKafkaRead(ctx context.Context, elem KafkaElement, cons
 		totalBytes += size
 		messages = append(messages, kafkaEnvelopeFromRecord(record))
 	}
+	commitOffsets := elem.commitOffsetsEnabled()
 	if elem.OutputVar != "" {
 		data, err := json.Marshal(messages)
 		if err != nil {
 			return 0, fmt.Errorf("encode Kafka messages: %w", err)
 		}
 		e.storeScriptOutput(elem.OutputVar, string(data))
-		if len(records) != 0 {
+		if commitOffsets && len(records) != 0 {
 			if err := consumer.CommitRecords(ctx, records...); err != nil {
 				return len(records), fmt.Errorf("commit Kafka offsets after storing output variable: %w", err)
 			}
@@ -200,9 +402,9 @@ func (e *Executor) executeKafkaRead(ctx context.Context, elem KafkaElement, cons
 		if err := e.insertKafkaMessages(ctx, elem, tx, messages); err != nil {
 			return 0, err
 		}
-		if len(records) == 0 {
-			e.storeScriptOutput("", "0")
-			return 0, nil
+		if !commitOffsets || len(records) == 0 {
+			e.storeScriptOutput("", fmt.Sprint(len(records)))
+			return len(records), nil
 		}
 		if !registerTransactionCallbacks(ctx, elem.DBName, func(commitCtx context.Context) error {
 			commitCtx, cancel := context.WithTimeout(commitCtx, commitTimeout)
@@ -236,7 +438,7 @@ func (e *Executor) executeKafkaRead(ctx context.Context, elem KafkaElement, cons
 		if err := ownTx.Commit(); err != nil {
 			return 0, fmt.Errorf("commit Kafka database transaction: %w", err)
 		}
-		if len(records) != 0 {
+		if commitOffsets && len(records) != 0 {
 			if err := consumer.CommitRecords(ctx, records...); err != nil {
 				return len(records), fmt.Errorf("commit Kafka offsets after database commit: %w", err)
 			}

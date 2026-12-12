@@ -6,6 +6,8 @@ import (
 	"time"
 )
 
+const kafkaDefaultTimeout = 30 * time.Second
+
 // KafkaElement configures one bounded Kafka read or write operation.
 type KafkaElement struct {
 	ID              string `xml:"id,attr"`
@@ -14,11 +16,13 @@ type KafkaElement struct {
 	Topic           string `xml:"topic,attr"`
 	Group           string `xml:"group,attr"`
 	StartOffset     string `xml:"start_offset,attr"`
+	CommitOffsets   *bool  `xml:"commit_offsets,attr"`
 	InputVar        string `xml:"input_variable,attr"`
 	OutputVar       string `xml:"output_variable,attr"`
 	DBName          string `xml:"db,attr"`
 	TargetTable     string `xml:"target_table,attr"`
 	Timeout         string `xml:"timeout,attr"`
+	IdleTimeout     string `xml:"idle_timeout,attr"`
 	MaxMessages     int    `xml:"max_messages,attr"`
 	MaxMessageBytes int    `xml:"max_message_bytes,attr"`
 	MaxBatchBytes   int    `xml:"max_batch_bytes,attr"`
@@ -33,6 +37,10 @@ type KafkaElement struct {
 	Query           string `xml:",chardata"`
 }
 
+func (elem KafkaElement) commitOffsetsEnabled() bool {
+	return elem.CommitOffsets == nil || *elem.CommitOffsets
+}
+
 func validateKafkaElement(elem KafkaElement) []string {
 	var errs []string
 	if strings.TrimSpace(elem.Brokers) == "" {
@@ -41,9 +49,23 @@ func validateKafkaElement(elem KafkaElement) []string {
 	if strings.TrimSpace(elem.Topic) == "" {
 		errs = append(errs, "topic is required")
 	}
+	effectiveTimeout := kafkaDefaultTimeout
+	timeoutValid := true
 	if elem.Timeout != "" {
-		if d, err := time.ParseDuration(elem.Timeout); err != nil || d <= 0 {
+		d, err := time.ParseDuration(elem.Timeout)
+		if err != nil || d <= 0 {
 			errs = append(errs, "timeout must be a positive duration")
+			timeoutValid = false
+		} else {
+			effectiveTimeout = d
+		}
+	}
+	if elem.IdleTimeout != "" {
+		idleDuration, err := time.ParseDuration(elem.IdleTimeout)
+		if err != nil || idleDuration <= 0 {
+			errs = append(errs, "idle_timeout must be a positive duration")
+		} else if timeoutValid && idleDuration > effectiveTimeout {
+			errs = append(errs, "idle_timeout must not exceed timeout")
 		}
 	}
 	for name, value := range map[string]int{
@@ -56,8 +78,8 @@ func validateKafkaElement(elem KafkaElement) []string {
 	}
 	switch strings.ToLower(strings.TrimSpace(elem.Operation)) {
 	case "read":
-		if strings.TrimSpace(elem.Group) == "" {
-			errs = append(errs, "group is required for read")
+		if elem.commitOffsetsEnabled() && strings.TrimSpace(elem.Group) == "" {
+			errs = append(errs, "group is required for read when commit_offsets is enabled")
 		}
 		switch strings.ToLower(strings.TrimSpace(elem.StartOffset)) {
 		case "", "earliest", "latest":
@@ -86,7 +108,8 @@ func validateKafkaElement(elem KafkaElement) []string {
 		if elem.InputVar != "" && strings.TrimSpace(elem.Query) != "" {
 			errs = append(errs, "input_variable cannot be combined with a query")
 		}
-		if elem.OutputVar != "" || elem.TargetTable != "" || elem.Group != "" || elem.StartOffset != "" {
+		if elem.OutputVar != "" || elem.TargetTable != "" || elem.Group != "" || elem.StartOffset != "" ||
+			elem.CommitOffsets != nil || elem.IdleTimeout != "" {
 			errs = append(errs, "write does not accept read output or consumer options")
 		}
 	default:

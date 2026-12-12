@@ -1,3 +1,40 @@
+# Release Notes - Flow Pipeline & ETL Engine (v1.5.3)
+
+## `<kafka>` Read-Without-Commit & Idle Timeout Options
+
+- **Non-Committing Reads (`commit_offsets="false"`)**: Added the optional boolean
+  `commit_offsets` attribute on `<kafka operation="read">` (default `true`) in
+  `KafkaElement`, AST validation, and `xsd/pipeline.xsd`:
+  - **Consumer-Group Peek (`group` set)**: Joins the consumer group to read from
+    its committed offsets (or `start_offset` when none exist), stores output in
+    `output_variable` or `db`/`target_table`, and closes cleanly without
+    advancing committed offsets.
+  - **Direct / Groupless Read (`group` omitted)**: Makes `group` optional when
+    `commit_offsets="false"`, consuming all partitions of `topic` directly from
+    `start_offset` (`earliest` default, or `latest`) without consumer-group
+    coordination or offset commits.
+  - **Immediate Close in SQL Transactions**: Inside `<group transaction="true">`,
+    non-committing database reads insert rows into the active SQL transaction
+    and close the Kafka consumer immediately rather than holding partition
+    assignments open until SQL commit.
+- **Clean Empty-Poll Timeout (`idle_timeout`)**: Added the optional
+  `idle_timeout` duration attribute (`0 < idle_timeout <= timeout`) on
+  `<kafka operation="read">`:
+  - Verifies broker reachability, topic metadata, and (when `group` is set)
+    consumer-group partition assignment within the outer `timeout` before
+    starting the `idle_timeout` poll timer.
+  - Unreachable brokers, TLS/SASL errors, missing or unauthorized topics, fatal
+    group errors, and outer `timeout` expirations continue to fail the node,
+    while an empty/caught-up poll cleanly returns `0` messages (`[]` in
+    `output_variable` or `"0"` in `LAST_OUTPUT`).
+- **Tests & Documentation**: Added unit, XSD schema (`xmllint`), and opt-in
+  live-broker integration tests covering non-committing group/direct reads and
+  `idle_timeout` behavior, and updated [docs/kafka.md](docs/kafka.md) and
+  [docs/timeouts.md](docs/timeouts.md). All changes are backwards-compatible
+  with existing XML pipelines and Go callers.
+
+---
+
 # Release Notes - Flow Pipeline & ETL Engine (v1.5.2)
 
 ## Apache Kafka Support
