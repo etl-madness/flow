@@ -49,6 +49,99 @@ func TestKafkaBrokerIntegration(t *testing.T) {
 	t.Fatal("produced message was not found; use a dedicated empty test topic")
 }
 
+func TestKafkaBrokerReadWithoutCommitAndIdleTimeoutIntegration(t *testing.T) {
+	brokers := os.Getenv("FLOW_KAFKA_TEST_BROKERS")
+	topic := os.Getenv("FLOW_KAFKA_TEST_TOPIC")
+	if brokers == "" || topic == "" {
+		t.Skip("set FLOW_KAFKA_TEST_BROKERS and FLOW_KAFKA_TEST_TOPIC to use a dedicated Kafka topic")
+	}
+
+	registry := NewRegistry()
+	payload := fmt.Sprintf("flow-nocommit-%d", time.Now().UnixNano())
+	input, err := json.Marshal([]kafkaEnvelope{{Key: []byte("peek-key"), Value: []byte(payload)}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	registry.SetVar("input", string(input))
+	executor := NewExecutor(registry)
+
+	base := KafkaElement{
+		Brokers: brokers, Topic: topic, Timeout: "30s",
+		MaxMessages: 1000, MaxMessageBytes: 1024, MaxBatchBytes: 4 << 20,
+	}
+	write := base
+	write.ID, write.Operation, write.InputVar = "write_peek", "write", "input"
+	if results, err := executor.Execute(context.Background(), []PipelineNode{{Kind: NodeKafka, Kafka: &write}}); err != nil {
+		t.Fatalf("publish message: %v; results: %+v", err, results)
+	}
+
+	assertContainsPayload := func(varName string) {
+		t.Helper()
+		var messages []kafkaEnvelope
+		if err := json.Unmarshal([]byte(registry.GetVarString(varName)), &messages); err != nil {
+			t.Fatalf("unmarshal %s: %v", varName, err)
+		}
+		for _, m := range messages {
+			if string(m.Key) == "peek-key" && string(m.Value) == payload {
+				return
+			}
+		}
+		t.Fatalf("expected payload %q in %s, got %d message(s)", payload, varName, len(messages))
+	}
+
+	noCommit := false
+
+	// 1. Groupless direct read without commit.
+	directRead := base
+	directRead.ID, directRead.Operation = "direct_read", "read"
+	directRead.StartOffset = "earliest"
+	directRead.CommitOffsets = &noCommit
+	directRead.OutputVar = "direct_out"
+	if results, err := executor.Execute(context.Background(), []PipelineNode{{Kind: NodeKafka, Kafka: &directRead}}); err != nil {
+		t.Fatalf("direct groupless read: %v; results: %+v", err, results)
+	}
+	assertContainsPayload("direct_out")
+
+	// 2. Group peek twice without committing offsets; both reads must see the uncommitted message.
+	groupName := fmt.Sprintf("%s-peek-%d", topic, time.Now().UnixNano())
+	groupPeek := base
+	groupPeek.ID, groupPeek.Operation = "group_peek", "read"
+	groupPeek.Group, groupPeek.StartOffset = groupName, "earliest"
+	groupPeek.CommitOffsets = &noCommit
+	groupPeek.OutputVar = "peek_out"
+	for attempt := 1; attempt <= 2; attempt++ {
+		registry.SetVar("peek_out", "")
+		if results, err := executor.Execute(context.Background(), []PipelineNode{{Kind: NodeKafka, Kafka: &groupPeek}}); err != nil {
+			t.Fatalf("group peek #%d: %v; results: %+v", attempt, err, results)
+		}
+		assertContainsPayload("peek_out")
+	}
+
+	// 3. Read with commit_offsets enabled (default) to advance the group past all current messages.
+	commitRead := base
+	commitRead.ID, commitRead.Operation = "commit_read", "read"
+	commitRead.Group, commitRead.StartOffset = groupName, "earliest"
+	commitRead.OutputVar = "commit_out"
+	if results, err := executor.Execute(context.Background(), []PipelineNode{{Kind: NodeKafka, Kafka: &commitRead}}); err != nil {
+		t.Fatalf("committing group read: %v; results: %+v", err, results)
+	}
+	assertContainsPayload("commit_out")
+
+	// 4. Subsequent read on the caught-up group with idle_timeout should cleanly return 0 messages.
+	idleRead := base
+	idleRead.ID, idleRead.Operation = "idle_read", "read"
+	idleRead.Group, idleRead.StartOffset = groupName, "earliest"
+	idleRead.IdleTimeout = "500ms"
+	idleRead.OutputVar = "idle_out"
+	results, err := executor.Execute(context.Background(), []PipelineNode{{Kind: NodeKafka, Kafka: &idleRead}})
+	if err != nil {
+		t.Fatalf("idle_timeout read on empty/caught-up group failed: %v; results: %+v", err, results)
+	}
+	if got := registry.GetVarString("idle_out"); got != "[]" {
+		t.Fatalf("expected empty JSON array from idle_timeout read, got %s", got)
+	}
+}
+
 func TestKafkaBrokerDatabaseIntegration(t *testing.T) {
 	brokers := os.Getenv("FLOW_KAFKA_TEST_BROKERS")
 	topic := os.Getenv("FLOW_KAFKA_TEST_TOPIC")

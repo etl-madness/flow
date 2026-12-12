@@ -12,13 +12,15 @@ The node uses consumer groups and an idempotent producer.
 | `operation` | Required: `read` or `write`. |
 | `brokers` | Required comma-separated `host:port` bootstrap addresses. |
 | `topic` | Required topic name. |
-| `group` | Required consumer group for reads. |
-| `start_offset` | `earliest` (default) or `latest` when no committed offset exists or it is out of range. |
+| `group` | Consumer group for reads. Required when `commit_offsets` is `true` (default); optional when `commit_offsets="false"`. |
+| `start_offset` | `earliest` (default) or `latest` when no committed offset exists, it is out of range, or `group` is omitted. |
+| `commit_offsets` | Commit read offsets on success; default `true`. Set to `false` to peek or replay messages without advancing offsets (read only). |
 | `output_variable` | Read destination: JSON message array, also stored in `LAST_OUTPUT`. |
 | `input_variable` | Write source: JSON message array. |
 | `db` | Registered database for a read destination or write query. |
 | `target_table` | Pre-existing table for database reads. |
-| `timeout` | Operation timeout, default `30s`. A poll that times out is an error. |
+| `timeout` | Overall operation timeout, default `30s`. Reaching `timeout` fails the node. |
+| `idle_timeout` | Optional read poll wait duration (`<= timeout`). After broker/topic readiness and any group assignment succeed, an empty poll that reaches `idle_timeout` completes cleanly with `0` messages instead of failing. |
 | `max_messages` | Maximum messages per execution, default 100, maximum 10,000. |
 | `max_message_bytes` | Maximum accounted size per message, default 1 MiB. |
 | `max_batch_bytes` | Maximum accounted batch size, default 4 MiB, maximum 64 MiB. |
@@ -79,6 +81,23 @@ Read to a variable and publish that batch:
   <kafka id="write_events" operation="write"
          brokers="{{KAFKA_BROKERS}}" topic="events-copy"
          input_variable="EVENTS" />
+</flow>
+```
+
+Drain up to 100 messages with a clean `2s` idle timeout when the topic has no
+unread messages, or peek from the start of a topic without joining a group or
+committing offsets:
+
+```xml
+<flow>
+  <kafka id="drain_if_available" operation="read"
+         brokers="{{KAFKA_BROKERS}}" topic="events"
+         group="flow-consumer" idle_timeout="2s" timeout="30s"
+         output_variable="AVAILABLE_EVENTS" />
+  <kafka id="peek_earliest" operation="read"
+         brokers="{{KAFKA_BROKERS}}" topic="events"
+         start_offset="earliest" commit_offsets="false"
+         idle_timeout="1s" output_variable="PEEKED_EVENTS" />
 </flow>
 ```
 
@@ -179,11 +198,30 @@ its pipeline exits.
 
 ## Delivery and transactions
 
-Consumer auto-commit is disabled. Variable output is stored before offsets are
-committed automatically. A subsequent pipeline failure can therefore lose
-downstream processing; the variable itself is not durable. A failed
-multi-partition offset commit may have succeeded for some partitions, so a
-failed batch is not necessarily replayed in full.
+Consumer auto-commit is disabled. When `commit_offsets` is `true` (default),
+variable output is stored before offsets are committed automatically. A
+subsequent pipeline failure can therefore lose downstream processing; the
+variable itself is not durable. A failed multi-partition offset commit may have
+succeeded for some partitions, so a failed batch is not necessarily replayed in
+full.
+
+When `commit_offsets="false"`, offsets are never committed:
+- With `group` set, the consumer joins the group to read from its committed
+  offsets (or `start_offset` when none exist) and leaves without advancing the
+  group's committed position.
+- With `group` omitted, the consumer reads all partitions of `topic` directly
+  from `start_offset` without consumer-group coordination.
+- Inside an enclosing database transaction, rows are inserted into the active
+  SQL transaction and the Kafka consumer closes immediately rather than holding
+  partition assignments open until SQL commit.
+
+When `idle_timeout` is set on a read, Flow first verifies broker reachability,
+topic metadata, and (when `group` is set) consumer-group partition assignment
+within the outer `timeout`. Only after readiness succeeds does the
+`idle_timeout` window begin; unreachable brokers, authentication errors,
+missing topics, or outer `timeout` expirations still fail the node, whereas a
+genuinely empty poll returns `0` messages (`[]` in `output_variable` or `"0"`
+in `LAST_OUTPUT`).
 
 Database output commits offsets after its database transaction commits. Inside
 a transaction group on the same database, this is deferred until the outermost
@@ -213,7 +251,7 @@ count is stored in `LAST_OUTPUT`.
 Unit tests do not require a broker. To opt into the broker integration test,
 set `FLOW_KAFKA_TEST_BROKERS` and `FLOW_KAFKA_TEST_TOPIC` to a plaintext broker
 and a dedicated, pre-existing topic, then run
-`go test -run '^TestKafkaBroker(Integration|DatabaseIntegration)$' .`.
+`go test -run '^TestKafkaBroker(Integration|DatabaseIntegration|ReadWithoutCommitAndIdleTimeoutIntegration)$' .`.
 The tests publish messages and create consumer groups on that topic. They cover
 variable and database sources and destinations, transaction rollback, and
 offset commits. Use a fresh topic with fewer than 1,000 existing messages.

@@ -8,7 +8,7 @@ This guide explains how timeouts, deadlines, and connection lifetimes are config
 
 ### Standard Go Duration Format (All Node `timeout` Attributes)
 
-All node-level timeout attributes (`<sql>`, `<sql_bulk>`, `<group>`, `<http_client>`, `<lock>`, `<hdfs>`, `<hadoop_job>`) and retry backoff durations (`retry_delay`, `retry_max_delay`) are parsed using Go's standard [`time.ParseDuration`](https://pkg.go.dev/time#ParseDuration) function.
+All node-level timeout attributes (`<sql>`, `<sql_bulk>`, `<group>`, `<http_client>`, `<kafka>`, `<lock>`, `<hdfs>`, `<hadoop_job>`) and retry backoff durations (`retry_delay`, `retry_max_delay`) are parsed using Go's standard [`time.ParseDuration`](https://pkg.go.dev/time#ParseDuration) function.
 
 A duration string is a sequence of decimal numbers, each with an optional fractional part and a required **unit suffix**:
 
@@ -51,6 +51,7 @@ Unlike node-level `timeout` attributes, `<database>` connection pool duration at
 | **`<lock>`** | `timeout`<br>`ttl` | `timeout`: **`0`** *(try once)*<br>`ttl`: **`30s`** | Go `time.Duration` | `timeout` bounds how long `<lock>` polls `AcquireLock` waiting for a busy lock; `ttl` sets the lease duration for Redis, etcd, and SQLite/Oracle lease locks. |
 | **`<hdfs>`** | `timeout` | **Unlimited** *(inherits parent `ctx`)* | Go `time.Duration` (`> 0`) | Wraps HDFS/WebHDFS filesystem operations (`list`, `stat`, `mkdir`, `get`, `put`, `move`, `delete`) in `context.WithTimeout`. |
 | **`<hadoop_job>`** (`<livy>`, `<yarn_job>`) | `timeout`<br>`poll_interval` | `timeout`: **`30m`**<br>`poll_interval`: **`3s`** | Go `time.Duration` (`> 0`) | Bounds overall Livy batch or YARN application wait time. On timeout or cancellation, automatically sends `DELETE /batches/{id}` (Livy) or `PUT .../state {"state":"KILLED"}` (YARN). |
+| **`<kafka>`** | `timeout`<br>`idle_timeout` *(read only)* | `timeout`: **`30s`**<br>`idle_timeout`: **None** | Go `time.Duration` (`> 0`, `idle_timeout <= timeout`) | `timeout` bounds total produce/consume execution (including deferred offset commits after SQL transactions) and fails on expiry. On reads, `idle_timeout` starts after broker/topic readiness and group assignment succeed, returning `0` messages cleanly when no records arrive. |
 | **Retry Policy** (`<sql>`, `<sql_bulk>`, `<http_client>`, `<script>`, `<kv>`, `<kv_bulk>`, `<hdfs>`, `<hadoop_job>`) | `retry_delay`<br>`retry_max_delay` | `retry_delay`: **`500ms`**<br>`retry_max_delay`: **None** | Go `time.Duration` | Controls backoff wait between retry attempts (`fixed`, `linear`, or `exponential` with ±20% jitter). Waits immediately abort on `ctx.Done()`. |
 | **`<script>`** (`shell`, `pwsh`, `bash`, `cmd`, `csx`, etc.) | *(None — use enclosing `<group>` or pipeline `ctx`)* | **Unlimited** *(inherits parent `ctx`)* | N/A | Uses `exec.CommandContext(ctx, ...)`. OS child process is killed when `ctx` expires. |
 | **`<script language="lua">`** | *(None — use enclosing `<group>` or pipeline `ctx`)* | **Unlimited** *(inherits parent `ctx`)* | N/A | Binds `L.SetContext(ctx)` on the `gopher-lua` VM; halts execution immediately when `ctx` expires. |
@@ -167,7 +168,7 @@ The `<group>` node supports a `timeout` attribute that establishes a shared exec
 
 ### 3.4 `<http_client>` Request & Transport Timeouts
 
-`<http_client>` is the **only** pipeline node that enforces a non-zero timeout by default (`30s`), and it exposes both client-level and transport-level timeout attributes:
+`<http_client>` enforces a non-zero timeout by default (`30s`) and exposes both client-level and transport-level timeout attributes:
 
 | Attribute | Underlying Go Field | Default Value | Description |
 | :--- | :--- | :---: | :--- |
