@@ -41,6 +41,7 @@ Add-Type -AssemblyName System.IO.Compression
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 
 $ScriptsDir = Split-Path -Parent $MyInvocation.MyCommand.Path
+. (Join-Path $ScriptsDir "LinkerFlags.ps1")
 $PackagingDir = Split-Path -Parent $ScriptsDir
 $RepoRoot = Split-Path -Parent $PackagingDir
 $BuildRoot = Join-Path $PackagingDir "build"
@@ -48,16 +49,27 @@ $DistDir = Join-Path $PackagingDir "dist"
 $UpgradeCode = "{8D4A7E29-6C3F-4B18-9E52-3F71C0A8E412}"
 
 if ([string]::IsNullOrWhiteSpace($Version)) {
+    $Version = $env:VERSION
+}
+
+if ([string]::IsNullOrWhiteSpace($Version)) {
     try {
         $rawTag = git -C $RepoRoot describe --tags --abbrev=0 2>$null
         if ($LASTEXITCODE -eq 0 -and -not [string]::IsNullOrWhiteSpace($rawTag)) {
-            $Version = $rawTag -replace '^[vV]', ''
-        } else {
-            $Version = "1.2.2"
+            $Version = $rawTag
         }
     } catch {
-        $Version = "1.2.2"
+        throw "Cannot determine version from Git. Specify -Version or set VERSION. $($_.Exception.Message)"
     }
+}
+
+if ([string]::IsNullOrWhiteSpace($Version)) {
+    throw "Cannot determine version from Git. Specify -Version or set VERSION."
+}
+$ArtifactVersion = $Version
+$Version = $Version -replace '^[vV]', ''
+if ([string]::IsNullOrWhiteSpace($Version)) {
+    throw "Invalid version: a leading 'v' must be followed by a version number."
 }
 
 if ([string]::IsNullOrWhiteSpace($ReleaseBaseUrl)) {
@@ -69,12 +81,18 @@ function Get-MsiNumericVersion {
     param([string]$Ver)
     $clean = ($Ver -split '[-+]')[0]
     $parts = $clean -split '\.'
+    if ($parts.Count -gt 3 -or $parts.Count -eq 0 -or
+        ($parts | Where-Object { $_ -notmatch '^\d+$' })) {
+        throw "Invalid MSI version '$Ver': expected up to three numeric components."
+    }
     $nums = @(0, 0, 0)
-    for ($i = 0; $i -lt [Math]::Min(3, $parts.Count); $i++) {
+    for ($i = 0; $i -lt $parts.Count; $i++) {
         $val = 0
-        if ([int]::TryParse($parts[$i], [ref]$val)) {
-            $nums[$i] = [Math]::Min(65535, [Math]::Max(0, $val))
+        $max = if ($i -lt 2) { 255 } else { 65535 }
+        if (-not [int]::TryParse($parts[$i], [ref]$val) -or $val -gt $max) {
+            throw "Invalid MSI version '$Ver': major and minor must be at most 255, and build at most 65535."
         }
+        $nums[$i] = $val
     }
     return "$($nums[0]).$($nums[1]).$($nums[2])"
 }
@@ -148,7 +166,7 @@ function Stage-WindowsPayload {
 
         $ldflags = "-s -w"
         if (-not [string]::IsNullOrWhiteSpace($env:FLOW_EXTRA_LDFLAGS)) {
-            $ldflags = "$ldflags $($env:FLOW_EXTRA_LDFLAGS)"
+            $ldflags = "$ldflags $(Get-FlowExtraLinkerFlags $env:FLOW_EXTRA_LDFLAGS)"
         }
         go build -trimpath -ldflags="$ldflags" -o (Join-Path $binDir "flow.exe") .
         if ($LASTEXITCODE -ne 0) { throw "go build failed for flow.exe (windows/$GoArch)" }
@@ -210,7 +228,6 @@ function Build-PortableZip {
 
 function Build-WindowsMsi {
     param([string]$GoArch, [string]$StageDir, [string]$OutMsi, [string]$ProductCode)
-    $msiVersion = Get-MsiNumericVersion -Ver $Version
     $wixArch = if ($GoArch -eq "amd64") { "x64" } else { "arm64" }
 
     # Check WiX v4/v5/v6 CLI ('wix') — including ~/.dotnet/tools/wix.exe if installed via dotnet tool
@@ -276,6 +293,10 @@ function Build-WindowsMsi {
     }
 }
 
+if ($Format -in @("all", "msi")) {
+    $msiVersion = Get-MsiNumericVersion -Ver $Version
+}
+
 New-Item -ItemType Directory -Path $DistDir -Force | Out-Null
 
 $archList = if ($Arch -eq "both") { @("amd64", "arm64") } else { @($Arch) }
@@ -289,7 +310,7 @@ foreach ($goArch in $archList) {
     Stage-WindowsPayload -GoArch $goArch -StageDir $stageDir
 
     if ($Format -in @("all", "zip")) {
-        $zipName = "go-flow-$Version-windows-$goArch.zip"
+        $zipName = "go-flow-$ArtifactVersion-windows-$goArch.zip"
         $zipPath = Join-Path $DistDir $zipName
         Build-PortableZip -StageDir $stageDir -OutZip $zipPath
         $zipSha256 = (Get-FileHash -Algorithm SHA256 -Path $zipPath).Hash.ToUpperInvariant()
@@ -312,7 +333,7 @@ foreach ($goArch in $archList) {
     }
 
     if ($Format -in @("all", "msi")) {
-        $msiName = "go-flow-$Version-windows-$goArch.msi"
+        $msiName = "go-flow-$ArtifactVersion-windows-$goArch.msi"
         $msiPath = Join-Path $DistDir $msiName
         $productCode = Get-DeterministicProductCode -Ver $Version -GoArch $goArch
         $msiBuilt = Build-WindowsMsi -GoArch $goArch -StageDir $stageDir -OutMsi $msiPath -ProductCode $productCode
@@ -328,7 +349,7 @@ foreach ($goArch in $archList) {
     AppsAndFeaturesEntries:
       - DisplayName: ETL Madness Flow
         Publisher: ETL Madness
-        DisplayVersion: $(Get-MsiNumericVersion -Ver $Version)
+        DisplayVersion: $msiVersion
         ProductCode: '$productCode'
         UpgradeCode: '$UpgradeCode'
 "@
