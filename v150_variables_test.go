@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/xml"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -198,5 +199,38 @@ func TestV150MermaidAndXSLTInputVariable(t *testing.T) {
 		if !strings.Contains(*diagram, want) {
 			t.Errorf("Mermaid diagram missing %q:\n%s", want, *diagram)
 		}
+	}
+}
+
+func TestOptionsXSD_AcceptsHttpAndHttpsXsiAndSchemaLocation(t *testing.T) {
+	if _, err := exec.LookPath("xmllint"); err != nil {
+		t.Skip("xmllint not available")
+	}
+	absXSD, err := filepath.Abs(filepath.Join("xsd", "options.xsd"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	for i, xmlDoc := range []string{
+		`<flow_cli_options xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://raw.githubusercontent.com/etl-madness/go-flow/main/xsd/options.xsd"><options><format>stream</format></options></flow_cli_options>`,
+		`<flow_cli_options xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/go-flow/main/xsd/options.xsd"><options><format>stream</format></options></flow_cli_options>`,
+		`<flow_cli_options xmlns:xsi="https://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://raw.githubusercontent.com/etl-madness/go-flow/main/xsd/options.xsd"><options><format>stream</format></options></flow_cli_options>`,
+		`<flow_cli_options xmlns:xsi="https://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/go-flow/main/xsd/options.xsd"><options><format>stream</format></options></flow_cli_options>`,
+	} {
+		p := filepath.Join(dir, filepath.Base(t.Name())+string(rune('a'+i))+".xml")
+		if err := os.WriteFile(p, []byte(xmlDoc), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if err := flow.ValidateXSD(p, absXSD); err != nil {
+			t.Fatalf("variant %d failed options.xsd validation: %v", i, err)
+		}
+	}
+
+	badPath := filepath.Join(dir, "bad_options.xml")
+	if err := os.WriteFile(badPath, []byte(`<flow_cli_options bogus="1"><options><format>stream</format></options></flow_cli_options>`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := flow.ValidateXSD(badPath, absXSD); err == nil {
+		t.Fatal("expected unknown root attribute on flow_cli_options to fail options.xsd validation")
 	}
 }

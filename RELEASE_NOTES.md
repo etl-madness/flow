@@ -1,5 +1,10 @@
 # Release Notes
 
+## Release Notes (v1.4.2) - XSD `http`/`https` `XMLSchema-instance` Compatibility & `flow v1.5.4` C# `.NET` Isolation
+
+- Aligned with **`github.com/etl-madness/flow v1.5.4`**, adding per-job `<workDir>/.dotnet_home` isolation, unwritable `HOME` fallback, non-interactive `.NET` CLI defaults (`DOTNET_SKIP_FIRST_TIME_EXPERIENCE=1`, `DOTNET_NOLOGO=1`, `DOTNET_CLI_TELEMETRY_OPTOUT=1`), and `.dotnet/tools` / `/opt/dotnet-tools` lookup for `<script language="csx">` / `dotnet-script`.
+- Added `<xs:anyAttribute namespace="https://www.w3.org/2001/XMLSchema-instance" processContents="skip" />` to `<pipeline>` in `xsd/pipeline.xsd` and `<flow_cli_options>` in `xsd/options.xsd` (with `xmllint` validation tests in `v150_variables_test.go`), allowing pipelines and CLI options files to validate against either `http://` or `https://` for both `xmlns:xsi` and `xsi:noNamespaceSchemaLocation`.
+
 ## Release Notes (v1.4.1) - Kafka Read Options (`flow v1.5.3`) & Windows MSI Packaging
 
 - Upgraded **`github.com/etl-madness/flow` to `v1.5.3`**, adding `<kafka operation="read">` support for non-committing reads (`commit_offsets="false"`, both with a consumer `group` and groupless direct partition reads) and clean empty-poll timeouts (`idle_timeout`).
