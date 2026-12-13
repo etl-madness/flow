@@ -180,13 +180,26 @@ func TestBuildDotnetScriptCommand_ResolvesToolsDirAndPassesCacheFlags(t *testing
 	if filepath.Clean(cmd.Path) != filepath.Clean(fakeDotnetScript) {
 		t.Fatalf("cmd.Path = %q; want %q", cmd.Path, fakeDotnetScript)
 	}
-	wantArgs := []string{fakeDotnetScript, "-p", cacheDir, "--no-cache", "sample.csx"}
+	wantArgs := []string{fakeDotnetScript, "--no-cache", "sample.csx"}
 	if len(cmd.Args) != len(wantArgs) {
 		t.Fatalf("cmd.Args = %v; want %v", cmd.Args, wantArgs)
 	}
 	for i := range wantArgs {
 		if filepath.Clean(cmd.Args[i]) != filepath.Clean(wantArgs[i]) {
 			t.Fatalf("cmd.Args[%d] = %q; want %q", i, cmd.Args[i], wantArgs[i])
+		}
+	}
+
+	// Verify FreeBSD / OpenBSD uses `eval '#load "<path>"'` to bypass upstream dotnet-script's
+	// broken IsWindows==true GetPathToScriptTempFolder on non-Linux/non-macOS Unix platforms.
+	bsdArgs := dotnetScriptArgsForOS("freebsd", "/var/db/cache", "/var/db/jobs/flow_script_123.csx")
+	wantBSD := []string{"--no-cache", "eval", `#load "/var/db/jobs/flow_script_123.csx"`}
+	if len(bsdArgs) != len(wantBSD) {
+		t.Fatalf("bsdArgs = %v; want %v", bsdArgs, wantBSD)
+	}
+	for i := range wantBSD {
+		if bsdArgs[i] != wantBSD[i] {
+			t.Fatalf("bsdArgs[%d] = %q; want %q", i, bsdArgs[i], wantBSD[i])
 		}
 	}
 }
