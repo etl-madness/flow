@@ -3,12 +3,14 @@ package flow
 import (
 	"context"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 )
 
-func TestPrepareDotnetScriptEnv_UsesWorkDirPerRunIsolation(t *testing.T) {
+func TestPrepareDotnetScriptEnv_UsesWorkDirPerRunIsolationAndDisjointCache(t *testing.T) {
 	workDir := t.TempDir()
 	validUserHome := t.TempDir()
 
@@ -18,11 +20,32 @@ func TestPrepareDotnetScriptEnv_UsesWorkDirPerRunIsolation(t *testing.T) {
 		"PATH=" + os.Getenv("PATH"),
 	}
 
-	envVars, cliHome := prepareDotnetScriptEnv(baseEnv, workDir)
+	envVars, cliHome, scriptCacheDir := prepareDotnetScriptEnv(baseEnv, workDir)
 	wantHome := filepath.Join(workDir, ".dotnet_home")
 	if cliHome != wantHome {
 		t.Fatalf("cliHome = %q; want %q", cliHome, wantHome)
 	}
+	wantCache := filepath.Join(wantHome, "script-cache")
+	if scriptCacheDir != wantCache {
+		t.Fatalf("scriptCacheDir = %q; want %q", scriptCacheDir, wantCache)
+	}
+	if got := getEnvVar(envVars, "DOTNET_SCRIPT_CACHE_LOCATION"); got != wantCache {
+		t.Fatalf("DOTNET_SCRIPT_CACHE_LOCATION = %q; want %q", got, wantCache)
+	}
+
+	// TMPDIR/TEMP/TMP must be inside <workDir>/.dotnet_home/tmp (NOT equal to workDir itself,
+	// preventing dotnet-script on FreeBSD/Unix from colliding with <workDir>/flow_script_*.csx).
+	wantTmp := filepath.Join(wantHome, "tmp")
+	for _, k := range []string{"TMPDIR", "TEMP", "TMP"} {
+		if got := getEnvVar(envVars, k); got != wantTmp {
+			t.Fatalf("%s = %q; want disjoint %q", k, got, wantTmp)
+		}
+	}
+	scriptCandidate := filepath.Join(workDir, "flow_script_12345.csx")
+	if strings.HasPrefix(scriptCandidate, wantTmp) || strings.HasPrefix(scriptCandidate, wantCache) {
+		t.Fatalf("script file %q must not share prefix with TMPDIR %q or cache %q", scriptCandidate, wantTmp, wantCache)
+	}
+
 	if got := getEnvVar(envVars, "DOTNET_CLI_HOME"); got != wantHome {
 		t.Fatalf("DOTNET_CLI_HOME = %q; want %q", got, wantHome)
 	}
@@ -33,14 +56,16 @@ func TestPrepareDotnetScriptEnv_UsesWorkDirPerRunIsolation(t *testing.T) {
 	if got := getEnvVar(envVars, "NUGET_PACKAGES"); got != wantNuget {
 		t.Fatalf("NUGET_PACKAGES = %q; want %q", got, wantNuget)
 	}
-	if got := getEnvVar(envVars, "DOTNET_SKIP_FIRST_TIME_EXPERIENCE"); got != "1" {
-		t.Fatalf("DOTNET_SKIP_FIRST_TIME_EXPERIENCE = %q; want 1", got)
-	}
-	if got := getEnvVar(envVars, "DOTNET_NOLOGO"); got != "1" {
-		t.Fatalf("DOTNET_NOLOGO = %q; want 1", got)
-	}
-	if got := getEnvVar(envVars, "DOTNET_CLI_TELEMETRY_OPTOUT"); got != "1" {
-		t.Fatalf("DOTNET_CLI_TELEMETRY_OPTOUT = %q; want 1", got)
+	for _, k := range []string{
+		"DOTNET_SKIP_FIRST_TIME_EXPERIENCE",
+		"DOTNET_NOLOGO",
+		"DOTNET_CLI_TELEMETRY_OPTOUT",
+		"MSBUILDDISABLENODEREUSE",
+		"DOTNET_CLI_DO_NOT_USE_MSBUILD_SERVER",
+	} {
+		if got := getEnvVar(envVars, k); got != "1" {
+			t.Fatalf("%s = %q; want 1", k, got)
+		}
 	}
 	if got := getEnvVar(envVars, "FLOW_JOB_DIR"); got != workDir {
 		t.Fatalf("FLOW_JOB_DIR = %q; want %q", got, workDir)
@@ -57,7 +82,7 @@ func TestPrepareDotnetScriptEnv_WorkDirPreservesExplicitNugetOverride(t *testing
 		"NUGET_PACKAGES=" + customNuget,
 	}
 
-	envVars, cliHome := prepareDotnetScriptEnv(baseEnv, workDir)
+	envVars, cliHome, _ := prepareDotnetScriptEnv(baseEnv, workDir)
 	wantHome := filepath.Join(workDir, ".dotnet_home")
 	if cliHome != wantHome {
 		t.Fatalf("cliHome = %q; want %q", cliHome, wantHome)
@@ -68,7 +93,6 @@ func TestPrepareDotnetScriptEnv_WorkDirPreservesExplicitNugetOverride(t *testing
 }
 
 func TestPrepareDotnetScriptEnv_StandaloneFallbackWhenHomeMissingOrUnwritable(t *testing.T) {
-	// Create a regular file so any attempt to create <file>/.dotnet fails on all OSes (Windows & Unix).
 	blockingFile := filepath.Join(t.TempDir(), "not_a_dir")
 	if err := os.WriteFile(blockingFile, []byte("x"), 0600); err != nil {
 		t.Fatal(err)
@@ -80,9 +104,12 @@ func TestPrepareDotnetScriptEnv_StandaloneFallbackWhenHomeMissingOrUnwritable(t 
 		"PATH=" + os.Getenv("PATH"),
 	}
 
-	envVars, cliHome := prepareDotnetScriptEnv(baseEnv, "")
+	envVars, cliHome, scriptCacheDir := prepareDotnetScriptEnv(baseEnv, "")
 	if cliHome == "" || cliHome == blockingFile {
 		t.Fatalf("expected non-empty fallback cliHome != %q, got %q", blockingFile, cliHome)
+	}
+	if scriptCacheDir == "" {
+		t.Fatal("expected non-empty scriptCacheDir")
 	}
 	if got := getEnvVar(envVars, "DOTNET_CLI_HOME"); got != cliHome {
 		t.Fatalf("DOTNET_CLI_HOME = %q; want %q", got, cliHome)
@@ -109,7 +136,7 @@ func TestPrepareDotnetScriptEnv_HonorsExplicitWritableDotnetCLIHome(t *testing.T
 		"DOTNET_NOLOGO=0",
 	}
 
-	envVars, cliHome := prepareDotnetScriptEnv(baseEnv, "")
+	envVars, cliHome, _ := prepareDotnetScriptEnv(baseEnv, "")
 	wantClean := filepath.Clean(customCLIHome)
 	if cliHome != wantClean {
 		t.Fatalf("cliHome = %q; want %q", cliHome, wantClean)
@@ -125,9 +152,10 @@ func TestPrepareDotnetScriptEnv_HonorsExplicitWritableDotnetCLIHome(t *testing.T
 	}
 }
 
-func TestBuildDotnetScriptCommand_ResolvesToolsDirWhenDotnetInPath(t *testing.T) {
+func TestBuildDotnetScriptCommand_ResolvesToolsDirAndPassesCacheFlags(t *testing.T) {
 	fakePathDir := t.TempDir()
 	cliHome := t.TempDir()
+	cacheDir := filepath.Join(cliHome, "script-cache")
 	toolsDir := filepath.Join(cliHome, ".dotnet", "tools")
 	if err := os.MkdirAll(toolsDir, 0755); err != nil {
 		t.Fatal(err)
@@ -148,8 +176,80 @@ func TestBuildDotnetScriptCommand_ResolvesToolsDirWhenDotnetInPath(t *testing.T)
 	}
 
 	t.Setenv("PATH", fakePathDir)
-	cmd := buildDotnetScriptCommand(context.Background(), nil, cliHome, "sample.csx")
+	cmd := buildDotnetScriptCommand(context.Background(), nil, cliHome, cacheDir, "sample.csx")
 	if filepath.Clean(cmd.Path) != filepath.Clean(fakeDotnetScript) {
 		t.Fatalf("cmd.Path = %q; want %q", cmd.Path, fakeDotnetScript)
+	}
+	wantArgs := []string{fakeDotnetScript, "-p", cacheDir, "--no-cache", "sample.csx"}
+	if len(cmd.Args) != len(wantArgs) {
+		t.Fatalf("cmd.Args = %v; want %v", cmd.Args, wantArgs)
+	}
+	for i := range wantArgs {
+		if filepath.Clean(cmd.Args[i]) != filepath.Clean(wantArgs[i]) {
+			t.Fatalf("cmd.Args[%d] = %q; want %q", i, cmd.Args[i], wantArgs[i])
+		}
+	}
+}
+
+func TestExecuteScriptNode_LiveCSXInWorkDirAndCleanRemoval(t *testing.T) {
+	if _, err := exec.LookPath("dotnet"); err != nil {
+		if _, err2 := exec.LookPath("dotnet-script"); err2 != nil {
+			t.Skip("dotnet / dotnet-script not installed")
+		}
+	}
+	// Verify dotnet-script is actually installed in PATH or ~/.dotnet/tools before running live CSX
+	hasDotnetScript := false
+	if _, err := exec.LookPath("dotnet-script"); err == nil {
+		hasDotnetScript = true
+	} else if home := os.Getenv(homeEnvKey()); home != "" {
+		if isExecutableFile(filepath.Join(home, ".dotnet", "tools", dotnetScriptExeName())) {
+			hasDotnetScript = true
+		}
+	}
+	if !hasDotnetScript {
+		t.Skip("dotnet-script tool not installed")
+	}
+
+	workDir, err := os.MkdirTemp("", "flow-live-csx-job-*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer os.RemoveAll(workDir)
+
+	reg := NewRegistry()
+	reg.SetWorkDir(workDir)
+	execEngine := NewExecutor(reg)
+	execEngine.SetWorkDir(workDir)
+
+	var results []ScriptResult
+	s1 := ScriptItem{
+		ID:        "GET_HOSTNAME",
+		Language:  "csx",
+		OutputVar: "HOSTNAME",
+		Code:      `using System; Console.Write("test-host.rsyslab.com");`,
+	}
+	if execEngine.executeScriptNode(context.Background(), s1, &results) {
+		t.Fatalf("GET_HOSTNAME csx failed: %+v", results)
+	}
+	if got := reg.GetVarString("HOSTNAME"); got != "test-host.rsyslab.com" {
+		t.Fatalf("HOSTNAME = %q; want %q", got, "test-host.rsyslab.com")
+	}
+
+	s2 := ScriptItem{
+		ID:        "ENCODE_HOSTNAME_HEADER",
+		Language:  "csx",
+		OutputVar: "HOSTNAME_BASE64",
+		Code:      `using System; using System.Text; Console.Write(Convert.ToBase64String(Encoding.UTF8.GetBytes(Environment.GetEnvironmentVariable("HOSTNAME"))));`,
+	}
+	if execEngine.executeScriptNode(context.Background(), s2, &results) {
+		t.Fatalf("ENCODE_HOSTNAME_HEADER csx failed: %+v", results)
+	}
+	if got := reg.GetVarString("HOSTNAME_BASE64"); got != "dGVzdC1ob3N0LnJzeXNsYWIuY29t" {
+		t.Fatalf("HOSTNAME_BASE64 = %q; want %q", got, "dGVzdC1ob3N0LnJzeXNsYWIuY29t")
+	}
+
+	// Verify immediate directory cleanup succeeds (no lingering MSBuild server handles or collisions)
+	if err := os.RemoveAll(workDir); err != nil {
+		t.Fatalf("expected immediate os.RemoveAll(workDir) to succeed, got: %v", err)
 	}
 }
