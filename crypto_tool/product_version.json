@@ -1,5 +1,5 @@
 {
-  "version": "v1.4.1",
+  "version": "v1.4.2",
   "title": "Flow crypto_tool command line",
-  "description": "Flow ETL Ecosystem (CLI) built with github.com/etl-madness/flow v1.5.3"
+  "description": "Flow ETL Ecosystem (CLI) built with github.com/etl-madness/flow v1.5.4"
 }
