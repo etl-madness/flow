@@ -19,16 +19,20 @@ packaging/dist/winget/e/ETLMadness/GoFlow/<version>/
    - Always built with zero external dependencies (supports both user and machine WinGet scopes automatically).
    - Extracts into `%LOCALAPPDATA%\Microsoft\WinGet\Packages\ETLMadness.GoFlow_...` (or `%ProgramFiles%\WinGet\Packages\...` with `--scope machine`) and exposes `flow`, `crypto_tool`, and `db_importer` via WinGet `Links` (at the end of `PATH`).
 
-2. **Windows Installer `.msi` (`Scope: machine`, `InstallerType: wix`)**
-   - Built automatically whenever WiX Toolset (`dotnet tool install --global wix`, Chocolatey `wixtoolset`, or Linux `msitools` `wixl`) is installed.
-   - Installs isolated into `C:\Program Files\ETL Madness\Flow\` (`bin\`, `docs\`, `share\xsd\`, `share\man\`) and appends `C:\Program Files\ETL Madness\Flow\bin` to the **end** of the machine `PATH` (`Part="last"`) so existing binaries are never replaced or shadowed.
+2. **Machine-scope Windows Installer `.msi` (`Scope: machine`, `InstallerType: wix`)**
+   - Built as `go-flow-<version>-windows-<arch>.msi` with WiX Toolset.
+   - Installs under `C:\Program Files\ETL Madness\Flow\` and appends its `bin\` directory to the end of the machine `PATH`. Installation requires Administrator privileges.
+
+3. **Current-user Windows Installer `.msi` (`Scope: user`, `InstallerType: wix`)**
+   - Built as `go-flow-<version>-windows-<arch>-user.msi` with a separate product and upgrade identity.
+   - Installs under `%LOCALAPPDATA%\Programs\ETL Madness\Flow\` and appends its `bin\` directory to the end of the current user's `PATH`. It does not require Administrator privileges.
 
 ---
 
 ## Validating & Testing Locally on Windows
 
 ```powershell
-# 1. Build Windows .zip, .msi (if WiX installed), and WinGet manifests
+# 1. Build Windows .zip, both .msi scopes (if WiX installed), and WinGet manifests
 .\packaging\scripts\Build-Windows.ps1 -Format all -Arch amd64
 
 # 2. Validate WinGet manifest schema & rules
@@ -37,6 +41,11 @@ winget validate --manifest .\packaging\dist\winget\e\ETLMadness\GoFlow\1.2.2\
 # 3. Enable local manifest installs (one-time admin setting) & test install
 winget settings --enable LocalManifestFiles
 winget install --manifest .\packaging\dist\winget\e\ETLMadness\GoFlow\1.2.2\
+
+# Inspect machine/user MSI metadata and scope-specific PATH behavior
+.\packaging\scripts\WindowsMsi.Tests.ps1 `
+  -MachineMsi .\packaging\dist\go-flow-1.2.2-windows-amd64.msi `
+  -UserMsi .\packaging\dist\go-flow-1.2.2-windows-amd64-user.msi
 ```
 
 ---
@@ -55,4 +64,4 @@ Or via Chocolatey:
 choco install wixtoolset -y
 ```
 
-On Linux build runners, install `msitools` (`apt install msitools` or `dnf install msitools`) to cross-build the `.msi` via `wixl`.
+The `wixl` backend is not supported because it cannot compile the MSI environment and registry entries required by these installers. On non-Windows hosts, MSI builds require an environment with the WiX `wix` CLI; ZIP builds do not require WiX.

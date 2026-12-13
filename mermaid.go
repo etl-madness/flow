@@ -68,6 +68,8 @@ type DiagramNode struct {
 	JobName        string        `xml:"job_name,attr"`
 	Operation      string        `xml:"operation,attr"`
 	Topic          string        `xml:"topic,attr"`
+	CommitOffsets  string        `xml:"commit_offsets,attr"`
+	IdleTimeout    string        `xml:"idle_timeout,attr"`
 	Children       []DiagramNode `xml:",any"`
 	Then           *DiagramBlock `xml:"then"`
 	Else           *DiagramBlock `xml:"else"`
@@ -263,6 +265,12 @@ func (g *MermaidGenerator) ProcessNode(node DiagramNode) (string, string) {
 		}
 		if node.DB != "" {
 			label += fmt.Sprintf("<br/>DB: %s", node.DB)
+		}
+		if strings.EqualFold(strings.TrimSpace(node.CommitOffsets), "false") {
+			label += "<br/>commit_offsets: false"
+		}
+		if idleTimeout := strings.TrimSpace(node.IdleTimeout); idleTimeout != "" {
+			label += fmt.Sprintf("<br/>idle_timeout: %s", idleTimeout)
 		}
 		g.builder.WriteString(fmt.Sprintf("    %s[\"%s\"]\n", id, label))
 		return id, id

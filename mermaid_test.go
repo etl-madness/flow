@@ -35,6 +35,7 @@ func TestMermaidGenerationWithV1231Nodes(t *testing.T) {
         <kv id="cache_summary" db="main_db" bucket="cache" key="last_run" value="2026-09-10" />
         <kafka id="publish_event" operation="write" brokers="broker:9092" topic="orders" db="main_db" />
         <kafka operation="read" brokers="broker:9092" topic="updates" group="flow" />
+        <kafka id="peek_updates" operation="read" brokers="broker:9092" topic="updates" commit_offsets="false" idle_timeout="2s" />
     </flow>
 </pipeline>`
 
@@ -64,6 +65,9 @@ func TestMermaidGenerationWithV1231Nodes(t *testing.T) {
 		"kafka_",
 		"KAFKA READ",
 		"Topic: updates",
+		"peek_updates",
+		"commit_offsets: false",
+		"idle_timeout: 2s",
 		"Start --> extract_summary",
 		"extract_summary --> bulk_replicate",
 		"bulk_replicate --> export_excel",

@@ -1841,6 +1841,7 @@
             'hadoop_job': ['id', 'engine', 'mode', 'url', 'uri', 'endpoint', 'auth', 'user', 'username', 'password', 'pass', 'spn', 'keytab', 'ccache', 'principal', 'realm', 'krb5_conf', 'tls_insecure_skip_verify', 'file', 'class_name', 'args', 'conf', 'queue', 'name', 'job_name', 'wait', 'poll_interval', 'timeout', 'output_variable', 'job_id_var', 'app_id_var', 'description', 'retries', 'retry_delay', 'retry_backoff', 'retry_max_delay', 'retry_on'],
             'livy': ['id', 'url', 'uri', 'endpoint', 'auth', 'user', 'username', 'password', 'pass', 'spn', 'keytab', 'ccache', 'principal', 'realm', 'krb5_conf', 'tls_insecure_skip_verify', 'file', 'class_name', 'args', 'conf', 'queue', 'name', 'job_name', 'wait', 'poll_interval', 'timeout', 'output_variable', 'job_id_var', 'app_id_var', 'description', 'retries', 'retry_delay', 'retry_backoff', 'retry_max_delay', 'retry_on'],
             'yarn_job': ['id', 'url', 'uri', 'endpoint', 'auth', 'user', 'username', 'password', 'pass', 'spn', 'keytab', 'ccache', 'principal', 'realm', 'krb5_conf', 'tls_insecure_skip_verify', 'queue', 'name', 'job_name', 'wait', 'poll_interval', 'timeout', 'output_variable', 'job_id_var', 'app_id_var', 'description', 'retries', 'retry_delay', 'retry_backoff', 'retry_max_delay', 'retry_on'],
+            'kafka': ['id', 'operation', 'brokers', 'topic', 'group', 'start_offset', 'commit_offsets', 'input_variable', 'output_variable', 'db', 'target_table', 'timeout', 'idle_timeout', 'max_messages', 'max_message_bytes', 'max_batch_bytes', 'tls', 'tls_ca_file', 'tls_cert_file', 'tls_key_file', 'tls_server_name', 'sasl_mechanism', 'sasl_username', 'sasl_password', 'description', 'retries', 'retry_delay', 'retry_backoff', 'retry_max_delay', 'retry_on'],
             'database': ['name', 'driver', 'connection_string', 'workload', 'max_open_conns', 'max_idle_conns', 'conn_max_lifetime_seconds', 'conn_max_idle_time_seconds', 'description'],
             'variable': ['id', 'name', 'value', 'type', 'description'],
             'preflight': ['id', 'description']
@@ -1866,7 +1867,11 @@
             'workload': ['oltp', 'bulk', 'analytics', 'batch', 'hadoop', 'warehouse'],
             'mode': ['stream', 'buffer', 'value', 'json', 'json_array', 'text', 'xml', 'yaml', 'summary'],
             'method': ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'HEAD'],
+            'operation': ['read', 'write'],
+            'start_offset': ['earliest', 'latest'],
+            'commit_offsets': ['true', 'false'],
             'timeout': ['10s', '30s', '1m', '5m', '10m', '1h'],
+            'idle_timeout': ['500ms', '1s', '2s', '5s', '10s'],
             'retry_interval': ['1s', '2s', '5s', '10s', '30s'],
             'engine': ['text', 'html'],
             'type': ['string', 'int', 'bool', 'float', 'datetime', 'date']
@@ -2127,8 +2132,8 @@
                     labelExtra = '<button type="button" onclick="openDbDocsModal(getModalCurrentDriver())" class="text-[11px] text-cyan-400 hover:text-cyan-300 font-medium underline underline-offset-2 cursor-pointer flex items-center space-x-1" title="View documentation, connection string parameters, and real-world examples from database_connection_strings.md"><span>📖 Connection String Guide</span></button>';
                 } else if ((f.name === 'uri' || f.name === 'url') && (meta.type === 'http_client' || meta.tag === 'http_client')) {
                     labelExtra = '<button type="button" onclick="openHttpDocsModal()" class="text-[11px] text-cyan-400 hover:text-cyan-300 font-medium underline underline-offset-2 cursor-pointer flex items-center space-x-1" title="View HTTP Client documentation, headers, and request examples from docs/http_client.md"><span>📖 HTTP Client Guide</span></button>';
-                } else if ((f.name === 'operation' || f.name === 'brokers' || f.name === 'topic' || f.name === 'db' || f.name === 'input_variable' || f.name === 'output_variable') && meta.type === 'kafka') {
-                    labelExtra = '<button type="button" onclick="openDocModal(\'kafka\')" class="text-[11px] text-cyan-400 hover:text-cyan-300 font-medium underline underline-offset-2 cursor-pointer flex items-center space-x-1" title="View Kafka read/write, SQL integration, TLS, SASL, and security guidance"><span>📖 Kafka Guide</span></button>';
+                } else if ((f.name === 'operation' || f.name === 'brokers' || f.name === 'topic' || f.name === 'commit_offsets' || f.name === 'idle_timeout' || f.name === 'db' || f.name === 'input_variable' || f.name === 'output_variable') && meta.type === 'kafka') {
+                    labelExtra = '<button type="button" onclick="openDocModal(\'kafka\')" class="text-[11px] text-cyan-400 hover:text-cyan-300 font-medium underline underline-offset-2 cursor-pointer flex items-center space-x-1" title="View Kafka read/write, commit_offsets, idle_timeout, SQL integration, TLS, and SASL guidance"><span>📖 Kafka Guide</span></button>';
                 } else if (f.name === 'headers' && (meta.type === 'http_client' || meta.tag === 'http_client')) {
                     labelExtra = '<button type="button" onclick="openHttpDocsModal(\'headers\')" class="text-[11px] text-cyan-400 hover:text-cyan-300 font-medium underline underline-offset-2 cursor-pointer flex items-center space-x-1" title="View HTTP request headers and authentication reference"><span>Header Reference ↗</span></button>';
                 } else if ((f.name === 'operator' || f.name === 'input_variable') && meta.type === 'assert') {
@@ -3383,6 +3388,32 @@
                     closeHttpDocsModal();
                     return;
                 }
+                // If it's an XML snippet for kafka
+                if (text.startsWith('<kafka') || text.includes('<kafka')) {
+                    const kafkaTagMatch = text.match(/<kafka\b([^>]*)(?:\/>|>([\s\S]*?)<\/kafka>)/i);
+                    const attrPart = kafkaTagMatch ? kafkaTagMatch[1] : text;
+                    const kafkaAttrs = ['id', 'operation', 'brokers', 'topic', 'group', 'start_offset', 'commit_offsets', 'input_variable', 'output_variable', 'db', 'target_table', 'timeout', 'idle_timeout', 'max_messages', 'max_message_bytes', 'max_batch_bytes', 'tls', 'tls_ca_file', 'tls_cert_file', 'tls_key_file', 'tls_server_name', 'sasl_mechanism', 'sasl_username', 'sasl_password'];
+                    kafkaAttrs.forEach(attrName => {
+                        const m = attrPart.match(new RegExp('\\b' + attrName + '="([^"]*)"'));
+                        if (m) {
+                            const el = document.querySelector('#modal-fields-container [name="attr_' + attrName + '"]') ||
+                                       document.querySelector('#modal-fields-container [id="db-input-' + attrName + '"]');
+                            if (el && (attrName !== 'id' || !el.value)) {
+                                el.value = m[1];
+                            }
+                        }
+                    });
+                    if (kafkaTagMatch && kafkaTagMatch[2] && kafkaTagMatch[2].trim()) {
+                        const contentBox = document.getElementById('modal-content-container');
+                        const contentText = document.getElementById('modal-content-text');
+                        if (contentBox && contentText) {
+                            contentBox.classList.remove('hidden');
+                            contentText.value = kafkaTagMatch[2].trim();
+                        }
+                    }
+                    closeDocModal();
+                    return;
+                }
                 const docsModal = document.getElementById('db-docs-modal');
                 if (docsModal && !docsModal.classList.contains('hidden')) {
                     closeDbDocsModal();
@@ -3904,6 +3935,32 @@
                         }
                     }
                     closeHttpDocsModal();
+                    return;
+                }
+                // If it's an XML snippet for kafka
+                if (text.startsWith('<kafka') || text.includes('<kafka')) {
+                    const kafkaTagMatch = text.match(/<kafka\b([^>]*)(?:\/>|>([\s\S]*?)<\/kafka>)/i);
+                    const attrPart = kafkaTagMatch ? kafkaTagMatch[1] : text;
+                    const kafkaAttrs = ['id', 'operation', 'brokers', 'topic', 'group', 'start_offset', 'commit_offsets', 'input_variable', 'output_variable', 'db', 'target_table', 'timeout', 'idle_timeout', 'max_messages', 'max_message_bytes', 'max_batch_bytes', 'tls', 'tls_ca_file', 'tls_cert_file', 'tls_key_file', 'tls_server_name', 'sasl_mechanism', 'sasl_username', 'sasl_password'];
+                    kafkaAttrs.forEach(attrName => {
+                        const m = attrPart.match(new RegExp('\\b' + attrName + '="([^"]*)"'));
+                        if (m) {
+                            const el = document.querySelector('#modal-fields-container [name="attr_' + attrName + '"]') ||
+                                       document.querySelector('#modal-fields-container [id="db-input-' + attrName + '"]');
+                            if (el && (attrName !== 'id' || !el.value)) {
+                                el.value = m[1];
+                            }
+                        }
+                    });
+                    if (kafkaTagMatch && kafkaTagMatch[2] && kafkaTagMatch[2].trim()) {
+                        const contentBox = document.getElementById('modal-content-container');
+                        const contentText = document.getElementById('modal-content-text');
+                        if (contentBox && contentText) {
+                            contentBox.classList.remove('hidden');
+                            contentText.value = kafkaTagMatch[2].trim();
+                        }
+                    }
+                    closeDocModal();
                     return;
                 }
                 // If it's an XML snippet for assert
@@ -5137,7 +5194,7 @@
                 title: 'Kafka Read / Write Guide',
                 filename: 'docs/kafka.md',
                 icon: '📨',
-                desc: 'Bounded Kafka reads and writes, variable payloads, SQL integration, TLS, SASL, and transaction caveats',
+                desc: 'Bounded Kafka reads and writes, commit_offsets, idle_timeout, variable payloads, SQL integration, TLS, and SASL',
                 endpoint: '/api/docs/kafka'
             },
             'lock': {
@@ -5334,7 +5391,7 @@
                         const codeId = 'code-snippet-' + Math.random().toString(36).substring(2, 9);
                         const isSingleLine = !rawCode.includes('\n') && (rawCode.includes('://') || rawCode.includes('server=') || rawCode.includes('host=') || rawCode.includes('user='));
                         const isHttpClientExample = rawCode.trim().startsWith('<http_client') || rawCode.trim().includes('<http_client');
-                        const isXmlExample = /<(?:assert|file_read|file_save|excel_read|excel_write|json_path|yaml_path|xml_xpath|xml_path|script|kv|kv_bulk|sql|sql_bulk|template|template_html|html_template|variable|variables|group|preflight|foreach|loop|while|parallel|if)\b/i.test(rawCode);
+                        const isXmlExample = /<(?:assert|file_read|file_save|excel_read|excel_write|json_path|yaml_path|xml_xpath|xml_path|script|kv|kv_bulk|sql|sql_bulk|template|template_html|html_template|variable|variables|group|preflight|foreach|loop|while|parallel|if|kafka|lock|hdfs|hadoop_job|livy|yarn_job)\b/i.test(rawCode);
                         let insertBtn = '';
                         if (isSingleLine || isHttpClientExample || isXmlExample) {
                             insertBtn = '<button type="button" onclick="useSnippetInInput(\'' + codeId + '\')" class="hover:text-amber-300 text-[11px] flex items-center space-x-1 px-1.5 py-0.5 rounded bg-slate-800/80 hover:bg-slate-700 border border-slate-700/60 transition cursor-pointer" title="Insert snippet into form"><span>⚡ Use Example</span></button>';

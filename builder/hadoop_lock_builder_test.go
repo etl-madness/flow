@@ -168,3 +168,79 @@ func TestBuilderV148DocEndpoints(t *testing.T) {
 		}
 	}
 }
+
+func TestBuilderKafkaV153OptionsAndRoundTrip(t *testing.T) {
+	cat := GetCatalog()
+	kafkaMeta := cat.GetComponentByType("kafka")
+	if kafkaMeta == nil {
+		t.Fatal("missing kafka component in catalog")
+	}
+	fields := map[string]ComponentField{}
+	for _, f := range kafkaMeta.Fields {
+		fields[f.Name] = f
+	}
+	for _, want := range []string{"operation", "brokers", "topic", "group", "start_offset", "commit_offsets", "timeout", "idle_timeout"} {
+		if _, ok := fields[want]; !ok {
+			t.Fatalf("kafka catalog component missing field %q", want)
+		}
+	}
+	if fields["commit_offsets"].Default != "" {
+		t.Fatalf("commit_offsets default = %q, want empty so write nodes omit read-only attributes", fields["commit_offsets"].Default)
+	}
+
+	storage, err := NewStorage(filepath.Join(t.TempDir(), "kafka_builder.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer storage.Close()
+
+	inputXML := `<pipeline name="kafka_v153">
+    <databases>
+        <database name="local_db" driver="sqlite" connection_string=":memory:" />
+    </databases>
+    <flow>
+        <kafka id="drain_group" operation="read" brokers="localhost:9092" topic="events" group="workers" idle_timeout="2s" timeout="30s" output_variable="Events" />
+        <kafka id="peek_direct" operation="read" brokers="localhost:9092" topic="events" start_offset="earliest" commit_offsets="false" idle_timeout="500ms" db="local_db" target_table="kafka_events" />
+        <kafka id="pub_events" operation="write" brokers="localhost:9092" topic="events-copy" input_variable="Events" />
+    </flow>
+</pipeline>`
+
+	script, err := ImportPipelineFromBytes([]byte(inputXML), "kafka_v153", "kafka_v153", "kafka_v153.xml", storage)
+	if err != nil {
+		t.Fatalf("ImportPipelineFromBytes failed: %v", err)
+	}
+	exported, err := storage.ExportPipelineXML(script.Name)
+	if err != nil {
+		t.Fatalf("ExportPipelineXML failed: %v", err)
+	}
+	for _, want := range []string{`commit_offsets="false"`, `idle_timeout="2s"`, `idle_timeout="500ms"`} {
+		if !strings.Contains(exported, want) {
+			t.Fatalf("exported XML missing %q:\n%s", want, exported)
+		}
+	}
+
+	cfg, err := flow.ParseXMLConfig([]byte(exported))
+	if err != nil {
+		t.Fatalf("flow.ParseXMLConfig failed: %v\n%s", err, exported)
+	}
+	if err := flow.ValidateAST(cfg.PreflightNodes, cfg.FlowNodes, cfg.Databases); err != nil {
+		t.Fatalf("flow.ValidateAST failed: %v", err)
+	}
+
+	srv, err := NewServer(storage, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := httptest.NewRequest(http.MethodGet, "/api/docs/kafka", nil)
+	req.Header.Set("Authorization", "Bearer "+srv.authToken)
+	rr := httptest.NewRecorder()
+	srv.Handler().ServeHTTP(rr, req)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("GET /api/docs/kafka returned %d", rr.Code)
+	}
+	for _, want := range []string{"commit_offsets", "idle_timeout"} {
+		if !strings.Contains(rr.Body.String(), want) {
+			t.Fatalf("GET /api/docs/kafka missing %q", want)
+		}
+	}
+}

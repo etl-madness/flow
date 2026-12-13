@@ -1,5 +1,5 @@
 {
-  "version": "v1.4.0",
+  "version": "v1.4.1",
   "title": "Flow command line with builtin UI",
-  "description": "Flow ETL Ecosystem (CLI) built with github.com/etl-madness/flow v1.5.2"
+  "description": "Flow ETL Ecosystem (CLI) built with github.com/etl-madness/flow v1.5.3"
 }

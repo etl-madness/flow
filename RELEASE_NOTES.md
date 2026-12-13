@@ -1,5 +1,14 @@
 # Release Notes
 
+## Release Notes (v1.4.1) - Kafka Read Options (`flow v1.5.3`) & Windows MSI Packaging
+
+- Upgraded **`github.com/etl-madness/flow` to `v1.5.3`**, adding `<kafka operation="read">` support for non-committing reads (`commit_offsets="false"`, both with a consumer `group` and groupless direct partition reads) and clean empty-poll timeouts (`idle_timeout`).
+- Updated Visual Builder `<kafka>` catalog fields (`commit_offsets`, `idle_timeout`), XML export attribute ordering, canvas node quick-guide button, attribute/value presets, and interactive `⚡ Use Example` snippet auto-fill.
+- Synced `xsd/pipeline.xsd` with `flow v1.5.3` and updated Mermaid `<kafka>` diagram labels to surface `commit_offsets: false` and `idle_timeout`.
+- Updated `docs/kafka.md`, the embedded Builder Handbook (`builder/tmpl/docs_kafka.md`), offline Handbook (`docs/index.html`, `docs/docs_bundle.js`), `docs/guides/SUMMARY_OF_AVAILABLE_OPTIONS.md`, and `flow-pipeline(5)` manual page.
+- Added current-user Windows MSI packaging alongside the existing machine MSI, with separate WinGet scope entries and per-user PATH integration.
+- Resolved Windows MSI packaging versions consistently from explicit input, `VERSION`, or Git tags, and normalized accidentally quoted single `-X` PowerShell linker assignments.
+
 ## Release Notes (v1.4.0) - Kafka Integration (`flow v1.5.2`)
 
 - Upgraded and integrated `github.com/etl-madness/flow v1.5.2`, including native `<kafka operation="read|write">` AST execution.

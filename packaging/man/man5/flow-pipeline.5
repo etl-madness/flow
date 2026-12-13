@@ -602,6 +602,63 @@ Transport, redirect & TLS attributes:
 .IR write_buffer_size ,
 .IR read_buffer_size ,
 .IR force_attempt_http2 .
+.SS <kafka>
+Reads a bounded batch of messages from an Apache Kafka topic into a pipeline variable or SQL table, or publishes messages from a JSON variable or SQL
+.B SELECT
+query to a topic.
+.IP \(bu 3
+Core attributes:
+.B operation
+.RB ( read " or " write ,
+mandatory),
+.B brokers
+(comma-separated
+.I host:port
+list, mandatory),
+.B topic
+(mandatory),
+.I group
+(required on
+.B read
+when
+.I commit_offsets
+is
+.BR true ;
+optional when
+.BR commit_offsets=false ),
+.I start_offset
+.RB ( earliest
+[default] or
+.BR latest ),
+.I commit_offsets
+(default
+.BR true ;
+set
+.B false
+to read without committing offsets).
+.IP \(bu 3
+Destinations, sources, timeouts & limits:
+.IR output_variable " or " db " + " target_table
+(for
+.BR read );
+.IR input_variable " or " db " + inline " SELECT
+(for
+.BR write );
+.I timeout
+(default
+.BR 30s ;
+expiry fails the node),
+.I idle_timeout
+(read-only duration
+.RI <= " timeout"
+that cleanly returns
+.B 0
+messages when empty after broker/group readiness),
+.IR max_messages ,
+.IR max_message_bytes ,
+.IR max_batch_bytes ,
+and TLS/SASL attributes
+.RI ( tls ", " tls_ca_file ", " tls_cert_file ", " tls_key_file ", " tls_server_name ", " sasl_mechanism ", " sasl_username ", " sasl_password ).
 .SH EXAMPLE
 .nf
 <pipeline>

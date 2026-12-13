@@ -558,31 +558,6 @@ The `<http_client>` element sends an HTTP request and can store its response bod
 | `tls_insecure_skip_verify` | No | Disables TLS certificate verification. Use only for trusted development or test endpoints. |
 | `tls_handshake_timeout` | No | Maximum TLS handshake duration. |
 | `tls_server_name` | No | Server name used for TLS SNI and certificate verification. |
-
-#### `<kafka>`
-
-The `<kafka>` element performs one bounded Kafka read or write. Broker credentials and other secrets should come from the registry/variable configuration.
-
-| Attribute / field | Mandatory | Description |
-| --- | --- | --- |
-| `id` | No | Unique identifier. If omitted, Flow generates `kafka_N`. |
-| `operation` | Yes | `read` or `write`. |
-| `brokers` | Yes | Comma-separated Kafka broker addresses. Supports variable interpolation. |
-| `topic` | Yes | Kafka topic name. Supports variable interpolation. |
-| `group` | Read only | Required consumer group for read operations. |
-| `start_offset` | No | Read start offset: `earliest` or `latest`. |
-| `input_variable` | Write | Variable payload source for variable-backed writes. |
-| `output_variable` | Read | Variable receiving payloads for variable-backed reads. |
-| `db` | Conditional | Registered database for Kafka-to-SQL reads or SQL-to-Kafka writes. |
-| `target_table` | Read with `db` | Pre-existing table receiving Kafka messages. |
-| `timeout` | No | Bounded operation timeout such as `30s` or `5m`. |
-| `max_messages` | No | Maximum messages consumed by a read. |
-| `max_message_bytes` | No | Maximum bytes per message. |
-| `max_batch_bytes` | No | Maximum bytes per batch. |
-| `tls` | No | Enables TLS transport. |
-| `tls_*` / `sasl_*` | No | TLS certificate/server-name and SASL authentication settings. |
-
-Database writes require a `SELECT` query. Database reads require a pre-existing target table. Kafka and SQL transactions are not atomic.
 | `tls_min_version` / `tls_max_version` | No | Minimum or maximum permitted TLS version. |
 | `disable_keep_alives` / `disable_compression` | No | Disable connection reuse or automatic compression handling. |
 | `max_idle_conns` / `max_idle_conns_per_host` / `max_conns_per_host` | No | Connection-pool limits. |
@@ -594,4 +569,31 @@ Database writes require a `SELECT` query. Database reads require a pre-existing 
 Notes:
 - Endpoint, header, content type, and payload values support pipeline variable interpolation.
 - The response body is always stored in `LAST_OUTPUT`; provide a response output alias to store it under a named variable.
+
+#### `<kafka>`
+
+The `<kafka>` element performs one bounded Kafka read or write. Broker credentials and other secrets should come from the registry/variable configuration.
+
+| Attribute / field | Mandatory | Description |
+| --- | --- | --- |
+| `id` | No | Unique identifier. If omitted, Flow generates `kafka_N`. |
+| `operation` | Yes | `read` or `write`. |
+| `brokers` | Yes | Comma-separated Kafka broker addresses. Supports variable interpolation. |
+| `topic` | Yes | Kafka topic name. Supports variable interpolation. |
+| `group` | Conditional (read) | Consumer group for read operations. Required when `commit_offsets` is `true` (default); optional when `commit_offsets="false"`. |
+| `start_offset` | No (read) | Read start offset: `earliest` (default) or `latest`. |
+| `commit_offsets` | No (read) | Commit consumed offsets on success (`true` default). Set `false` to peek or read without committing. |
+| `input_variable` | Write | Variable payload source for variable-backed writes. |
+| `output_variable` | Read | Variable receiving payloads for variable-backed reads. |
+| `db` | Conditional | Registered database for Kafka-to-SQL reads or SQL-to-Kafka writes. |
+| `target_table` | Read with `db` | Pre-existing table receiving Kafka messages. |
+| `timeout` | No | Overall operation timeout (default `30s`; expiry fails the node). |
+| `idle_timeout` | No (read) | Clean empty-poll timeout (`<= timeout`); returns `0` messages cleanly when empty after broker/group readiness. |
+| `max_messages` | No | Maximum messages consumed by a read (default `100`, max `10,000`). |
+| `max_message_bytes` | No | Maximum bytes per message (default `1 MiB`). |
+| `max_batch_bytes` | No | Maximum bytes per batch (default `4 MiB`, max `64 MiB`). |
+| `tls` | No | Enables TLS transport. |
+| `tls_*` / `sasl_*` | No | TLS certificate/server-name and SASL authentication settings. |
+
+Database writes require a `SELECT` query returning `key`, `value`, `headers`, and `timestamp` columns. Database reads require a pre-existing target table. Kafka and SQL transactions are not atomic.
 

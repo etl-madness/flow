@@ -131,7 +131,8 @@ func TestV150XSDValidationAndLegacyRejection(t *testing.T) {
                 <http_client id="hc1" uri="https://example.com/api" method="GET" output_variable="HTTP_BODY" status_code_var="HTTP_CODE" />
                 <hdfs id="hd1" db="hdfs_web" op="list" remote_path="/data" output_variable="HDFS_LIST" />
                 <hadoop_job id="hj1" engine="livy" url="http://livy:8998" file="hdfs:///app.jar" job_id_var="JID" output_variable="JSTATUS" />
-                <kafka id="kr1" operation="read" brokers="broker:9092" topic="events" group="flow" output_variable="KafkaPayload" />
+                <kafka id="kr1" operation="read" brokers="broker:9092" topic="events" group="flow" idle_timeout="1s" output_variable="KafkaPayload" />
+                <kafka id="kr_peek" operation="read" brokers="broker:9092" topic="events" commit_offsets="false" idle_timeout="500ms" output_variable="KafkaPeek" />
                 <kafka id="kw1" operation="write" brokers="broker:9092" topic="events" input_variable="KafkaPayload" />
             </then>
         </if>
