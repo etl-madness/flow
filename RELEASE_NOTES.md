@@ -1,3 +1,17 @@
+# Release Notes - Flow Pipeline & ETL Engine (v1.5.4)
+
+## C# (`csx`) Per-Job `.NET` Home Isolation & XSD `XMLSchema-instance` Compatibility
+
+- **C# (`csx` / `dotnet-script`) Per-Job `.NET` Home Isolation & Unwritable `HOME` Fallback (`dotnet_env.go`, `executor.go`)**:
+  - When `workDir` is set (such as `go-flowAPI` per-job workspaces), `DOTNET_CLI_HOME`, `HOME`/`USERPROFILE`, and `NUGET_PACKAGES` automatically default to `<workDir>/.dotnet_home` (preserving explicit writable `DOTNET_CLI_HOME` or `NUGET_PACKAGES` overrides) so all `.NET` CLI sentinel files, Roslyn caches, and NuGet packages are isolated per run and cleaned up automatically when the job workspace is removed.
+  - When `workDir` is empty and `HOME`/`USERPROFILE` is unset, `/`, or unwritable (e.g., `systemd` `ProtectHome=true` or non-root containers), `flow` falls back to a writable directory under `os.TempDir()` instead of failing with `UnauthorizedAccessException` on `/.dotnet`.
+  - Sets `DOTNET_SKIP_FIRST_TIME_EXPERIENCE=1`, `DOTNET_NOLOGO=1`, and `DOTNET_CLI_TELEMETRY_OPTOUT=1` by default (preventing first-run CLI banners from polluting `output_variable`) and checks `/opt/dotnet-tools`, `/usr/local/bin`, and `.dotnet/tools` when resolving `dotnet-script`.
+- **XSD `http://` & `https://` `XMLSchema-instance` Validation (`xsd/pipeline.xsd`, `schema_test.go`)**:
+  - Added `<xs:anyAttribute namespace="https://www.w3.org/2001/XMLSchema-instance" processContents="skip" />` to `<pipeline>` in `xsd/pipeline.xsd` so pipelines validate cleanly with either `http://` or `https://` for both `xmlns:xsi` and `xsi:noNamespaceSchemaLocation` while continuing to reject unknown attributes.
+- **Tests & Documentation**: Added `dotnet_env_test.go` and `schema_test.go` coverage and updated [docs/package_guide.md](docs/package_guide.md).
+
+---
+
 # Release Notes - Flow Pipeline & ETL Engine (v1.5.3)
 
 ## `<kafka>` Read-Without-Commit & Idle Timeout Options

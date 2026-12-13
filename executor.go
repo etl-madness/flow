@@ -1459,17 +1459,13 @@ func (e *Executor) executeScriptNode(ctx context.Context, script ScriptItem, res
 		tmpFile.Close()
 
 		variables := e.registry.CopyVariables()
-		envVars := applyWorkDirEnv(os.Environ(), e.workDir)
+		origEnv := os.Environ()
+		envVars, cliHome := prepareDotnetScriptEnv(origEnv, e.workDir)
 		for name, val := range variables {
-			envVars = append(envVars, fmt.Sprintf("%s=%v", name, val))
+			envVars = setEnvVar(envVars, name, fmt.Sprintf("%v", val))
 		}
 
-		var cmd *exec.Cmd
-		if _, err := exec.LookPath("dotnet-script"); err == nil {
-			cmd = exec.CommandContext(ctx, "dotnet-script", tempPath)
-		} else {
-			cmd = exec.CommandContext(ctx, "dotnet", "script", tempPath)
-		}
+		cmd := buildDotnetScriptCommand(ctx, origEnv, cliHome, tempPath)
 		if e.workDir != "" {
 			cmd.Dir = e.workDir
 		}
