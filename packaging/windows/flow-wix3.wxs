@@ -1,99 +1,192 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- WiX v3 (candle/light) and Linux msitools (wixl) manifest for ETL Madness Flow (.msi) -->
-<!-- Installs isolated under C:\Program Files\ETL Madness\Flow\ with no service -->
+<!-- WiX v3 (candle/light) manifest for ETL Madness Flow (.msi) -->
+<!-- User components have separate stable identities and HKCU key paths. -->
+<?ifdef var.UserInstall ?>
+<?define FlowScope = "perUser" ?>
+<?define FlowSystemPath = "no" ?>
+<?define FlowFileKeyPath = "no" ?>
+<?define FlowParent = "UserProgramsFolder" ?>
+<?define FlowUpgradeCode = "{0B173807-33CB-43E7-96AE-8AC4741ECEE7}" ?>
+<?define FlowName = "ETL Madness Flow (Current User)" ?>
+<?define FlowExeGuid = "2EBC9A09-25AF-494F-B853-766DB1C12CB5" ?>
+<?define CryptoGuid = "F70E67EB-3AF2-4E6B-AB8A-9DD20363CAD0" ?>
+<?define ImporterGuid = "23E104D6-35E6-4511-9E59-93589A2809F8" ?>
+<?define LicenseGuid = "48A043DB-CFED-40A2-929F-52F0959219E8" ?>
+<?define DocCliGuid = "66001783-F9AB-4CD3-8D8E-85DAE8DD73B6" ?>
+<?define DocSummaryGuid = "0E1CAF3E-518E-4F7C-891E-D993470954D4" ?>
+<?define XsdPipelineGuid = "9950FD04-DC55-4CCC-9138-50AE9CC30B99" ?>
+<?define XsdOptionsGuid = "21DBC3BC-40E4-4F26-B358-44DD641AC8A4" ?>
+<?define ManFlowGuid = "1D6F0060-98B1-47D6-9ECD-FBBF3CB68B10" ?>
+<?define ManCryptoGuid = "4086D866-9D5A-4970-905D-DCB78F411ED9" ?>
+<?define ManImporterGuid = "2141B298-FBF3-4165-875E-5530F59A5D2E" ?>
+<?define ManPipelineGuid = "320150AE-DD28-4AF4-AD99-BC9D0C82D8A8" ?>
+<?else?>
+<?define FlowScope = "perMachine" ?>
+<?define FlowSystemPath = "yes" ?>
+<?define FlowFileKeyPath = "yes" ?>
+<?define FlowParent = "ProgramFiles64Folder" ?>
+<?define FlowUpgradeCode = "{8D4A7E29-6C3F-4B18-9E52-3F71C0A8E412}" ?>
+<?define FlowName = "ETL Madness Flow" ?>
+<?define FlowExeGuid = "*" ?>
+<?define CryptoGuid = "*" ?>
+<?define ImporterGuid = "*" ?>
+<?define LicenseGuid = "*" ?>
+<?define DocCliGuid = "*" ?>
+<?define DocSummaryGuid = "*" ?>
+<?define XsdPipelineGuid = "*" ?>
+<?define XsdOptionsGuid = "*" ?>
+<?define ManFlowGuid = "*" ?>
+<?define ManCryptoGuid = "*" ?>
+<?define ManImporterGuid = "*" ?>
+<?define ManPipelineGuid = "*" ?>
+<?endif?>
 <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
   <Product Id="$(var.FlowProductCode)"
-           Name="ETL Madness Flow"
+           Name="$(var.FlowName)"
            Language="1033"
            Version="$(var.FlowMsiVersion)"
            Manufacturer="ETL Madness"
-           UpgradeCode="{8D4A7E29-6C3F-4B18-9E52-3F71C0A8E412}">
+           UpgradeCode="$(var.FlowUpgradeCode)">
 
     <Package InstallerVersion="500"
              Compressed="yes"
-             InstallScope="perMachine"
-             Description="ETL Madness Flow pipeline engine, crypto_tool, and db_importer"
+             InstallScope="$(var.FlowScope)"
+             Description="$(var.FlowName) pipeline engine, crypto_tool, and db_importer"
              Manufacturer="ETL Madness" />
 
     <MajorUpgrade DowngradeErrorMessage="A newer version of [ProductName] is already installed." />
     <Media Id="1" Cabinet="goflow.cab" EmbedCab="yes" />
 
     <Directory Id="TARGETDIR" Name="SourceDir">
-      <Directory Id="ProgramFiles64Folder">
-        <Directory Id="VendorFolder" Name="ETL Madness">
-          <Directory Id="INSTALLFOLDER" Name="Flow">
-            <Directory Id="BinFolder" Name="bin" />
-            <Directory Id="DocsFolder" Name="docs" />
-            <Directory Id="ShareFolder" Name="share">
-              <Directory Id="XsdFolder" Name="xsd" />
-              <Directory Id="ManFolder" Name="man">
-                <Directory Id="Man1Folder" Name="man1" />
-                <Directory Id="Man5Folder" Name="man5" />
-              </Directory>
+      <?ifdef var.UserInstall ?>
+      <!-- Programs is shared and must not be removed on uninstall. -->
+      <Directory Id="LocalAppDataFolder">
+        <Directory Id="UserProgramsFolder" Name="Programs" />
+      </Directory>
+      <?else?>
+      <Directory Id="ProgramFiles64Folder" />
+      <?endif?>
+    </Directory>
+
+    <DirectoryRef Id="$(var.FlowParent)">
+      <Directory Id="VendorFolder" Name="ETL Madness">
+        <Directory Id="INSTALLFOLDER" Name="Flow">
+          <Directory Id="BinFolder" Name="bin" />
+          <Directory Id="DocsFolder" Name="docs" />
+          <Directory Id="ShareFolder" Name="share">
+            <Directory Id="XsdFolder" Name="xsd" />
+            <Directory Id="ManFolder" Name="man">
+              <Directory Id="Man1Folder" Name="man1" />
+              <Directory Id="Man5Folder" Name="man5" />
             </Directory>
           </Directory>
         </Directory>
       </Directory>
-    </Directory>
+    </DirectoryRef>
 
     <DirectoryRef Id="BinFolder">
-      <Component Id="CmpFlowExe" Guid="*">
-        <File Id="FilFlowExe" Source="$(var.StageDir)/bin/flow.exe" KeyPath="yes" />
+      <Component Id="CmpFlowExe" Guid="$(var.FlowExeGuid)">
+        <File Id="FilFlowExe" Source="$(var.StageDir)/bin/flow.exe" KeyPath="$(var.FlowFileKeyPath)" />
+        <?ifdef var.UserInstall ?>
+        <RegistryValue Root="HKCU" Key="Software\ETL Madness\Flow\Components" Name="FlowExe" Type="integer" Value="1" KeyPath="yes" />
+        <RemoveFolder Id="RemoveBin" Directory="BinFolder" On="uninstall" />
+        <RemoveFolder Id="RemoveDocs" Directory="DocsFolder" On="uninstall" />
+        <RemoveFolder Id="RemoveXsd" Directory="XsdFolder" On="uninstall" />
+        <RemoveFolder Id="RemoveMan1" Directory="Man1Folder" On="uninstall" />
+        <RemoveFolder Id="RemoveMan5" Directory="Man5Folder" On="uninstall" />
+        <RemoveFolder Id="RemoveMan" Directory="ManFolder" On="uninstall" />
+        <RemoveFolder Id="RemoveShare" Directory="ShareFolder" On="uninstall" />
+        <RemoveFolder Id="RemoveInstall" Directory="INSTALLFOLDER" On="uninstall" />
+        <RemoveFolder Id="RemoveVendor" Directory="VendorFolder" On="uninstall" />
+        <?endif?>
         <Environment Id="EnvFlowPath"
                      Name="PATH"
                      Value="[BinFolder]"
                      Permanent="no"
                      Part="last"
                      Action="set"
-                     System="yes" />
+                     System="$(var.FlowSystemPath)" />
       </Component>
-      <Component Id="CmpCryptoToolExe" Guid="*">
-        <File Id="FilCryptoToolExe" Source="$(var.StageDir)/bin/crypto_tool.exe" KeyPath="yes" />
+      <Component Id="CmpCryptoToolExe" Guid="$(var.CryptoGuid)">
+        <File Id="FilCryptoToolExe" Source="$(var.StageDir)/bin/crypto_tool.exe" KeyPath="$(var.FlowFileKeyPath)" />
+        <?ifdef var.UserInstall ?>
+        <RegistryValue Root="HKCU" Key="Software\ETL Madness\Flow\Components" Name="CryptoTool" Type="integer" Value="1" KeyPath="yes" />
+        <?endif?>
       </Component>
-      <Component Id="CmpDbImporterExe" Guid="*">
-        <File Id="FilDbImporterExe" Source="$(var.StageDir)/bin/db_importer.exe" KeyPath="yes" />
+      <Component Id="CmpDbImporterExe" Guid="$(var.ImporterGuid)">
+        <File Id="FilDbImporterExe" Source="$(var.StageDir)/bin/db_importer.exe" KeyPath="$(var.FlowFileKeyPath)" />
+        <?ifdef var.UserInstall ?>
+        <RegistryValue Root="HKCU" Key="Software\ETL Madness\Flow\Components" Name="DbImporter" Type="integer" Value="1" KeyPath="yes" />
+        <?endif?>
       </Component>
     </DirectoryRef>
 
     <DirectoryRef Id="INSTALLFOLDER">
-      <Component Id="CmpLicense" Guid="*">
-        <File Id="FilLicense" Source="$(var.StageDir)/LICENSE.txt" KeyPath="yes" />
+      <Component Id="CmpLicense" Guid="$(var.LicenseGuid)">
+        <File Id="FilLicense" Source="$(var.StageDir)/LICENSE.txt" KeyPath="$(var.FlowFileKeyPath)" />
+        <?ifdef var.UserInstall ?>
+        <RegistryValue Root="HKCU" Key="Software\ETL Madness\Flow\Components" Name="License" Type="integer" Value="1" KeyPath="yes" />
+        <?endif?>
       </Component>
     </DirectoryRef>
 
     <DirectoryRef Id="DocsFolder">
-      <Component Id="CmpDocCli" Guid="*">
-        <File Id="FilDocCli" Source="$(var.StageDir)/docs/COMPLETE_CLI_OPTIONS_AND_ARGUMENTS.md" KeyPath="yes" />
+      <Component Id="CmpDocCli" Guid="$(var.DocCliGuid)">
+        <File Id="FilDocCli" Source="$(var.StageDir)/docs/COMPLETE_CLI_OPTIONS_AND_ARGUMENTS.md" KeyPath="$(var.FlowFileKeyPath)" />
+        <?ifdef var.UserInstall ?>
+        <RegistryValue Root="HKCU" Key="Software\ETL Madness\Flow\Components" Name="DocCli" Type="integer" Value="1" KeyPath="yes" />
+        <?endif?>
       </Component>
-      <Component Id="CmpDocSummary" Guid="*">
-        <File Id="FilDocSummary" Source="$(var.StageDir)/docs/SUMMARY_OF_AVAILABLE_OPTIONS.md" KeyPath="yes" />
+      <Component Id="CmpDocSummary" Guid="$(var.DocSummaryGuid)">
+        <File Id="FilDocSummary" Source="$(var.StageDir)/docs/SUMMARY_OF_AVAILABLE_OPTIONS.md" KeyPath="$(var.FlowFileKeyPath)" />
+        <?ifdef var.UserInstall ?>
+        <RegistryValue Root="HKCU" Key="Software\ETL Madness\Flow\Components" Name="DocSummary" Type="integer" Value="1" KeyPath="yes" />
+        <?endif?>
       </Component>
     </DirectoryRef>
 
     <DirectoryRef Id="XsdFolder">
-      <Component Id="CmpXsdPipeline" Guid="*">
-        <File Id="FilXsdPipeline" Source="$(var.StageDir)/share/xsd/pipeline.xsd" KeyPath="yes" />
+      <Component Id="CmpXsdPipeline" Guid="$(var.XsdPipelineGuid)">
+        <File Id="FilXsdPipeline" Source="$(var.StageDir)/share/xsd/pipeline.xsd" KeyPath="$(var.FlowFileKeyPath)" />
+        <?ifdef var.UserInstall ?>
+        <RegistryValue Root="HKCU" Key="Software\ETL Madness\Flow\Components" Name="XsdPipeline" Type="integer" Value="1" KeyPath="yes" />
+        <?endif?>
       </Component>
-      <Component Id="CmpXsdOptions" Guid="*">
-        <File Id="FilXsdOptions" Source="$(var.StageDir)/share/xsd/options.xsd" KeyPath="yes" />
+      <Component Id="CmpXsdOptions" Guid="$(var.XsdOptionsGuid)">
+        <File Id="FilXsdOptions" Source="$(var.StageDir)/share/xsd/options.xsd" KeyPath="$(var.FlowFileKeyPath)" />
+        <?ifdef var.UserInstall ?>
+        <RegistryValue Root="HKCU" Key="Software\ETL Madness\Flow\Components" Name="XsdOptions" Type="integer" Value="1" KeyPath="yes" />
+        <?endif?>
       </Component>
     </DirectoryRef>
 
     <DirectoryRef Id="Man1Folder">
-      <Component Id="CmpManFlow1" Guid="*">
-        <File Id="FilManFlow1" Source="$(var.StageDir)/share/man/man1/flow.1" KeyPath="yes" />
+      <Component Id="CmpManFlow1" Guid="$(var.ManFlowGuid)">
+        <File Id="FilManFlow1" Source="$(var.StageDir)/share/man/man1/flow.1" KeyPath="$(var.FlowFileKeyPath)" />
+        <?ifdef var.UserInstall ?>
+        <RegistryValue Root="HKCU" Key="Software\ETL Madness\Flow\Components" Name="ManFlow" Type="integer" Value="1" KeyPath="yes" />
+        <?endif?>
       </Component>
-      <Component Id="CmpManCrypto1" Guid="*">
-        <File Id="FilManCrypto1" Source="$(var.StageDir)/share/man/man1/crypto_tool.1" KeyPath="yes" />
+      <Component Id="CmpManCrypto1" Guid="$(var.ManCryptoGuid)">
+        <File Id="FilManCrypto1" Source="$(var.StageDir)/share/man/man1/crypto_tool.1" KeyPath="$(var.FlowFileKeyPath)" />
+        <?ifdef var.UserInstall ?>
+        <RegistryValue Root="HKCU" Key="Software\ETL Madness\Flow\Components" Name="ManCryptoTool" Type="integer" Value="1" KeyPath="yes" />
+        <?endif?>
       </Component>
-      <Component Id="CmpManDbImporter1" Guid="*">
-        <File Id="FilManDbImporter1" Source="$(var.StageDir)/share/man/man1/db_importer.1" KeyPath="yes" />
+      <Component Id="CmpManDbImporter1" Guid="$(var.ManImporterGuid)">
+        <File Id="FilManDbImporter1" Source="$(var.StageDir)/share/man/man1/db_importer.1" KeyPath="$(var.FlowFileKeyPath)" />
+        <?ifdef var.UserInstall ?>
+        <RegistryValue Root="HKCU" Key="Software\ETL Madness\Flow\Components" Name="ManDbImporter" Type="integer" Value="1" KeyPath="yes" />
+        <?endif?>
       </Component>
     </DirectoryRef>
 
     <DirectoryRef Id="Man5Folder">
-      <Component Id="CmpManPipeline5" Guid="*">
-        <File Id="FilManPipeline5" Source="$(var.StageDir)/share/man/man5/flow-pipeline.5" KeyPath="yes" />
+      <Component Id="CmpManPipeline5" Guid="$(var.ManPipelineGuid)">
+        <File Id="FilManPipeline5" Source="$(var.StageDir)/share/man/man5/flow-pipeline.5" KeyPath="$(var.FlowFileKeyPath)" />
+        <?ifdef var.UserInstall ?>
+        <RegistryValue Root="HKCU" Key="Software\ETL Madness\Flow\Components" Name="ManPipeline" Type="integer" Value="1" KeyPath="yes" />
+        <?endif?>
       </Component>
     </DirectoryRef>
 

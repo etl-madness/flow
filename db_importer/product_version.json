@@ -1,5 +1,5 @@
 {
-  "version": "v1.3.0",
+  "version": "v1.4.1",
   "title": "Flow db_importer command line",
-  "description": "Flow ETL Ecosystem (CLI) built with github.com/etl-madness/flow v1.5.0"
+  "description": "Flow ETL Ecosystem (CLI) built with github.com/etl-madness/flow v1.5.3"
 }

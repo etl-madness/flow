@@ -2,7 +2,7 @@
 
 This directory contains build scripts, package metadata, `man` pages, GNU `info` documentation, WiX `.msi` manifests, and WinGet YAML manifests for packaging **ETL Madness Flow** across Linux (`.deb`, `.rpm` for RHEL/Fedora/SUSE/openSUSE, and `.pkg.tar.zst` for Arch Linux), macOS (`.pkg`), FreeBSD (`.pkg`), OpenBSD (`.tgz`), and Windows (`.zip` & `.msi` for WinGet).
 
-- **Isolated Prefixes**: Unix packages install under `/opt/flow`, Windows `.msi` installs under `C:\Program Files\ETL Madness\Flow\`, and WinGet portable `.zip` installs inside `%LOCALAPPDATA%\Microsoft\WinGet\Packages\ETLMadness.GoFlow_...` so binaries never overwrite or conflict with existing system packages.
+- **Isolated Prefixes**: Unix packages install under `/opt/flow`, Windows machine-scope `.msi` installs under `C:\Program Files\ETL Madness\Flow\`, user-scope `.msi` installs under `%LOCALAPPDATA%\Programs\ETL Madness\Flow\`, and WinGet portable `.zip` installs inside `%LOCALAPPDATA%\Microsoft\WinGet\Packages\ETLMadness.GoFlow_...` so binaries never overwrite or conflict with existing system packages.
 - **Non-Colliding Package Metadata**: OS packages use `go-flow` (`com.etlmadness.go-flow` on macOS, `ETLMadness.GoFlow` on WinGet) so installing this suite will never replace an unrelated `flow` package.
 - **No Background Service**: No `systemd`, `launchd`, `rc.d`, or Windows Service unit is installed.
 
@@ -22,7 +22,7 @@ All packages compile `go-flow` with `-o flow` (`flow.exe` on Windows) alongside 
 | **License** | `/opt/flow/share/licenses/LICENSE` | `/opt/flow/share/licenses/LICENSE` | `/opt/flow/share/licenses/LICENSE` | `<Prefix>\LICENSE.txt` |
 | **`PATH` / `MANPATH` / `INFOPATH`** | `/etc/profile.d/go-flow.sh` *(appends `/opt/flow/bin` & `/opt/flow/share/info:`)* | `/private/etc/paths.d/go-flow` & `/private/etc/manpaths.d/go-flow` | FreeBSD: `/usr/local/etc/profile.d/go-flow.sh` & `/usr/local/etc/man.d/go-flow.conf`<br>OpenBSD: `/etc/profile.d/go-flow.sh` | MSI `Part="last"` `PATH` append / WinGet `Links` |
 
-*(On Windows, `<Prefix>` is `C:\Program Files\ETL Madness\Flow` for `.msi` or `%LOCALAPPDATA%\Microsoft\WinGet\Packages\ETLMadness.GoFlow_...` for portable `.zip`.)*
+*(On Windows, `<Prefix>` is `C:\Program Files\ETL Madness\Flow` for machine MSI, `%LOCALAPPDATA%\Programs\ETL Madness\Flow` for user MSI, or `%LOCALAPPDATA%\Microsoft\WinGet\Packages\ETLMadness.GoFlow_...` for portable `.zip`.)*
 
 > **Why appending to `PATH` is safe:** The profile and `paths.d` drop-ins append `/opt/flow/bin` to the *end* of `PATH`, so any pre-existing `flow`, `crypto_tool`, or `db_importer` in `/usr/bin` or `/usr/local/bin` keeps priority, while scripts/cron jobs can always invoke `/opt/flow/bin/flow` directly.
 
@@ -59,7 +59,7 @@ packaging/
 │   └── PLIST.tmpl               # OpenBSD pkg_create packing-list template
 ├── windows/
 │   ├── flow.wxs                 # WiX Toolset v4/v5/v6 MSI manifest
-│   └── flow-wix3.wxs            # WiX v3 / Linux msitools (wixl) MSI manifest
+│   └── flow-wix3.wxs            # WiX v3 (candle/light) MSI manifest
 ├── winget/
 │   └── README.md                # WinGet validation, local install & publishing guide
 ├── nfpm.yaml                    # Optional nFPM fallback config (.deb / .rpm / Arch)
@@ -142,15 +142,30 @@ OPENBSD_SIGNIFY_KEY="/etc/signify/my-pkg.sec" \
   sh ./packaging/scripts/build-openbsd-pkg.sh amd64
 ```
 
-### 8. Windows (`.zip` & `.msi`) + WinGet (`ETLMadness.GoFlow`)
-On Windows PowerShell (builds `.zip` with zero extra tools, builds `.msi` into `C:\Program Files\ETL Madness\Flow\` when WiX Toolset is installed via `dotnet tool install --global wix`, generates WinGet 1.6.0 manifests in `packaging/dist/winget/`, and runs `winget validate`):
+### 8. Windows (`.zip` & scoped `.msi`) + WinGet (`ETLMadness.GoFlow`)
+On Windows PowerShell (builds `.zip` with zero extra tools, builds machine and current-user `.msi` installers when WiX Toolset is installed, generates WinGet 1.6.0 manifests in `packaging/dist/winget/`, and runs `winget validate`):
 ```powershell
 .\packaging\scripts\Build-Windows.ps1 -Format all -Arch amd64
 # Or build both x64 and arm64:
 .\packaging\scripts\Build-Windows.ps1 -Format all -Arch both
 ```
 
-From Linux/macOS/FreeBSD (cross-compiles `.zip`, builds `.msi` if `wixl`/`wix` is installed, and generates WinGet YAML manifests):
+For Windows PowerShell builds, the version comes from `-Version`, then
+`$env:VERSION`, then the latest reachable Git tag. Artifact filenames preserve
+a leading `v`, if supplied. MSI product versions are numeric and omit the leading
+`v` and any prerelease or build suffixes.
+
+Set optional Go linker flags without literal outer quotes, for example:
+
+```powershell
+$env:FLOW_EXTRA_LDFLAGS = '-X github.com/etl-madness/flow.DefaultSchema=etl'
+```
+
+The PowerShell builders also accept a single `-X` assignment accidentally
+wrapped in literal quotes. Quotes needed within individual linker arguments
+are passed through unchanged.
+
+From Linux/macOS/FreeBSD (cross-compiles `.zip`, builds both `.msi` scopes if the WiX `wix` CLI is installed, and generates WinGet YAML manifests):
 ```sh
 sh ./packaging/scripts/build-windows.sh amd64
 ```
@@ -293,7 +308,7 @@ man flow
 doas pkg_delete go-flow
 ```
 
-### 8. Windows — WinGet (`.zip` Portable & `.msi` Machine Scope)
+### 8. Windows — WinGet (`.zip` Portable & `.msi` Machine/User Scopes)
 
 **From WinGet Repository (once published):**
 ```powershell
@@ -302,6 +317,9 @@ winget install --id ETLMadness.GoFlow
 
 # Machine-wide install into C:\Program Files\ETL Madness\Flow\ (WiX .msi; requires Administrator)
 winget install --id ETLMadness.GoFlow --scope machine --installer-type wix
+
+# Current-user install into %LOCALAPPDATA%\Programs\ETL Madness\Flow\ (no Administrator prompt)
+winget install --id ETLMadness.GoFlow --scope user --installer-type wix
 
 # Uninstall
 winget uninstall --id ETLMadness.GoFlow
@@ -318,12 +336,15 @@ winget install --manifest .\packaging\dist\winget\e\ETLMadness\GoFlow\1.2.2\
 
 ### 9. Windows — Standalone `.msi` (`msiexec`)
 
-**Graphical Install:** Double-click `go-flow-<version>-windows-amd64.msi`.
+**Graphical Install:** Double-click `go-flow-<version>-windows-amd64.msi` for machine scope or `go-flow-<version>-windows-amd64-user.msi` for current-user scope.
 
-**Command-Line / Silent Install (Administrator PowerShell or `cmd.exe`):**
+**Command-Line / Silent Install:**
 ```powershell
 # Silent machine-wide install into C:\Program Files\ETL Madness\Flow\
 msiexec /i .\packaging\dist\go-flow-1.2.2-windows-amd64.msi /qn /norestart
+
+# Silent current-user install into %LOCALAPPDATA%\Programs\ETL Madness\Flow\
+msiexec /i .\packaging\dist\go-flow-1.2.2-windows-amd64-user.msi /qn /norestart
 
 # Open a new terminal so the updated PATH takes effect, then verify:
 flow -help
@@ -332,6 +353,7 @@ db_importer -help
 
 # Silent uninstall
 msiexec /x .\packaging\dist\go-flow-1.2.2-windows-amd64.msi /qn /norestart
+msiexec /x .\packaging\dist\go-flow-1.2.2-windows-amd64-user.msi /qn /norestart
 ```
 
 ### 10. Windows — Standalone Portable `.zip` (Manual without WinGet)
@@ -369,4 +391,4 @@ info crypto_tool
 info db_importer
 ```
 
-On Windows, reference guides are installed to `C:\Program Files\ETL Madness\Flow\docs\` (`.msi`) or `%LOCALAPPDATA%\Microsoft\WinGet\Packages\ETLMadness.GoFlow_...\docs\` (`.zip`).
+On Windows, reference guides are installed to `C:\Program Files\ETL Madness\Flow\docs\` (machine `.msi`), `%LOCALAPPDATA%\Programs\ETL Madness\Flow\docs\` (user `.msi`), or `%LOCALAPPDATA%\Microsoft\WinGet\Packages\ETLMadness.GoFlow_...\docs\` (`.zip`).

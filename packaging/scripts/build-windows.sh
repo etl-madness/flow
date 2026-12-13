@@ -1,6 +1,6 @@
 #!/bin/sh
 # Cross-builds Windows WinGet-compatible packages (.zip portable archive and
-# optional .msi installer via msitools 'wixl' or WiX 'wix') and generates
+# optional machine and current-user .msi installers via WiX 'wix' and generates
 # WinGet 1.6.0 YAML manifests from Linux, macOS, or FreeBSD hosts.
 
 set -eu
@@ -15,6 +15,7 @@ WIN_FORMAT="${WIN_FORMAT:-all}"
 RELEASE_BASE_URL="${RELEASE_BASE_URL:-https://github.com/etl-madness/go-flow/releases/download/v${FLOW_VERSION}}"
 RELEASE_BASE_URL="${RELEASE_BASE_URL%/}"
 UPGRADE_CODE="{8D4A7E29-6C3F-4B18-9E52-3F71C0A8E412}"
+USER_UPGRADE_CODE="{0B173807-33CB-43E7-96AE-8AC4741ECEE7}"
 
 case "$GOARCH_TARGET" in
     amd64)
@@ -47,7 +48,9 @@ sha256_upper() {
 }
 
 deterministic_product_code() {
-    seed_hex=$(printf 'ETLMadness.GoFlow.MSI:%s:%s' "$FLOW_VERSION" "$GOARCH_TARGET" | {
+    scope_suffix=""
+    [ "${1:-machine}" != "user" ] || scope_suffix=":user"
+    seed_hex=$(printf 'ETLMadness.GoFlow.MSI:%s:%s%s' "$FLOW_VERSION" "$GOARCH_TARGET" "$scope_suffix" | {
         if command -v sha256sum >/dev/null 2>&1; then
             sha256sum | awk '{print toupper($1)}'
         elif command -v shasum >/dev/null 2>&1; then
@@ -150,52 +153,57 @@ EOF
 fi
 
 if [ "$WIN_FORMAT" = "all" ] || [ "$WIN_FORMAT" = "msi" ]; then
-    MSI_NAME="go-flow-${FLOW_VERSION}-windows-${GOARCH_TARGET}.msi"
-    OUT_MSI="${DIST_DIR}/${MSI_NAME}"
-    PRODUCT_CODE=$(deterministic_product_code)
-    MSI_BUILT=0
+    for scope in machine user; do
+        suffix=""
+        scope_upgrade_code="$UPGRADE_CODE"
+        display_name="ETL Madness Flow"
+        if [ "$scope" = "user" ]; then
+            suffix="-user"
+            scope_upgrade_code="$USER_UPGRADE_CODE"
+            display_name="ETL Madness Flow (Current User)"
+        fi
+        MSI_NAME="go-flow-${FLOW_VERSION}-windows-${GOARCH_TARGET}${suffix}.msi"
+        OUT_MSI="${DIST_DIR}/${MSI_NAME}"
+        PRODUCT_CODE=$(deterministic_product_code "$scope")
 
-    if command -v wix >/dev/null 2>&1; then
-        log_info "Building Windows MSI with wix (${WIX_ARCH})..."
-        wix build "${PACKAGING_DIR}/windows/flow.wxs" \
-            -arch "$WIX_ARCH" \
-            -d "StageDir=${STAGE_DIR}" \
-            -d "FlowMsiVersion=${MSI_VERSION}" \
-            -d "FlowProductCode=${PRODUCT_CODE}" \
-            -o "$OUT_MSI"
-        MSI_BUILT=1
-    elif command -v wixl >/dev/null 2>&1; then
-        log_info "Building Windows MSI with msitools wixl (${WIX_ARCH})..."
-        wixl --arch "$WIX_ARCH" \
-            -D "StageDir=${STAGE_DIR}" \
-            -D "FlowMsiVersion=${MSI_VERSION}" \
-            -D "FlowProductCode=${PRODUCT_CODE}" \
-            -o "$OUT_MSI" "${PACKAGING_DIR}/windows/flow-wix3.wxs"
-        MSI_BUILT=1
-    elif [ "$WIN_FORMAT" = "msi" ]; then
-        log_err "Neither 'wix' nor 'wixl' (msitools) is installed to build .msi packages."
-        exit 1
-    else
-        log_warn "Neither 'wix' nor 'wixl' (msitools) found; skipping .msi build (.zip and WinGet manifests generated)."
-    fi
+        if command -v wix >/dev/null 2>&1; then
+            log_info "Building ${scope} Windows MSI with wix (${WIX_ARCH})..."
+            set --
+            [ "$scope" != "user" ] || set -- -d "UserInstall=1"
+            wix build "${PACKAGING_DIR}/windows/flow.wxs" \
+                -arch "$WIX_ARCH" \
+                -d "StageDir=${STAGE_DIR}" \
+                -d "FlowMsiVersion=${MSI_VERSION}" \
+                -d "FlowProductCode=${PRODUCT_CODE}" \
+                -o "$OUT_MSI" "$@"
+        elif [ "$WIN_FORMAT" = "msi" ]; then
+            log_err "WiX 'wix' is required to build .msi packages; wixl cannot build the required PATH and registry entries."
+            exit 1
+        else
+            log_warn "WiX 'wix' not found; skipping .msi build (.zip and WinGet manifests generated). wixl is not supported."
+            break
+        fi
 
-    if [ "$MSI_BUILT" -eq 1 ] && [ -f "$OUT_MSI" ]; then
+        if [ ! -f "$OUT_MSI" ]; then
+            log_err "MSI build did not produce ${OUT_MSI}"
+            exit 1
+        fi
         MSI_SHA=$(sha256_upper "$OUT_MSI")
         cat >> "$INSTALLERS_TMP" <<EOF
   - Architecture: ${WINGET_ARCH}
-    Scope: machine
+    Scope: ${scope}
     InstallerType: wix
     InstallerUrl: ${RELEASE_BASE_URL}/${MSI_NAME}
     InstallerSha256: ${MSI_SHA}
     ProductCode: '${PRODUCT_CODE}'
     AppsAndFeaturesEntries:
-      - DisplayName: ETL Madness Flow
+      - DisplayName: ${display_name}
         Publisher: ETL Madness
         DisplayVersion: ${MSI_VERSION}
         ProductCode: '${PRODUCT_CODE}'
-        UpgradeCode: '${UPGRADE_CODE}'
+        UpgradeCode: '${scope_upgrade_code}'
 EOF
-    fi
+    done
 fi
 
 WINGET_DIR="${DIST_DIR}/winget/e/ETLMadness/GoFlow/${FLOW_VERSION}"
