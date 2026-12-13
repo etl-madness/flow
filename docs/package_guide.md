@@ -298,7 +298,7 @@ go build -trimpath -ldflags="-s -w" -o dist/flow-runner-darwin-arm64 ./cmd/runne
    - `<script language="go">` (Yaegi) and `<script language="lua">` (Gopher-Lua) execute **in-memory** inside the Go process with zero external binary dependencies across Windows, Linux, FreeBSD, and macOS.
 4. **External Tooling (Optional)**:
    - `flow.ValidateXSD` requires `xmllint` (`libxml2-utils` on Debian/Ubuntu, `libxml2` on FreeBSD/macOS/Windows) in `PATH`.
-   - `<script language="dotnet-script">` / `csx` requires the .NET SDK and `dotnet-script` global tool in `PATH`.
+   - `<script language="dotnet-script">` / `csx` requires the .NET SDK and `dotnet-script` tool (`PATH`, `~/.dotnet/tools`, `/opt/dotnet-tools`, or `/usr/local/bin`). When `Executor.SetWorkDir(dir)` is active, `DOTNET_CLI_HOME`, `HOME`/`USERPROFILE`, and `NUGET_PACKAGES` are isolated inside `<dir>/.dotnet_home` (with automatic temp fallback when `HOME` is unset or unwritable).
 
 ---
 
