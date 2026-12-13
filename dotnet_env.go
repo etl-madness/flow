@@ -266,12 +266,25 @@ func isExecutableFile(path string) bool {
 }
 
 func dotnetScriptArgs(scriptCacheDir, tempPath string) []string {
-	args := make([]string, 0, 4)
-	if strings.TrimSpace(scriptCacheDir) != "" {
-		args = append(args, "-p", scriptCacheDir)
+	return dotnetScriptArgsForOS(runtime.GOOS, scriptCacheDir, tempPath)
+}
+
+func dotnetScriptArgsForOS(goos, _, tempPath string) []string {
+	switch goos {
+	case "windows", "linux", "darwin":
+		return []string{"--no-cache", tempPath}
+	default:
+		// Upstream dotnet-script's ScriptEnvironment.GetPlatformIdentifier() only checks
+		// "osx" and "linux", misidentifying FreeBSD/OpenBSD/other Unix platforms as "win"
+		// (IsWindows == true). That causes FileUtils.GetPathToScriptTempFolder(file.csx, cache)
+		// to return the .csx file path itself even when -p / DOTNET_SCRIPT_CACHE_LOCATION is set,
+		// failing with DirectoryNotFoundException on '<file>.csx/execution-cache'.
+		// Invoking `--no-cache eval '#load "<tempPath>"'` routes through ExecuteCodeCommand
+		// while preserving full #r "nuget:...", #load, async/await, and file/line stack traces.
+		slashPath := filepath.ToSlash(tempPath)
+		escaped := strings.ReplaceAll(slashPath, `"`, `\"`)
+		return []string{"--no-cache", "eval", fmt.Sprintf(`#load "%s"`, escaped)}
 	}
-	args = append(args, "--no-cache", tempPath)
-	return args
 }
 
 // buildDotnetScriptCommand resolves dotnet-script from PATH or standard tool directories
