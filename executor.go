@@ -1439,7 +1439,19 @@ func (e *Executor) executeScriptNode(ctx context.Context, script ScriptItem, res
 		e.storeScriptOutput(script.OutputVar, strings.TrimSpace(outBuf.String()))
 		appendWithDuration(res)
 	} else if script.Language == "dotnet-script" || script.Language == "csx" {
-		tmpFile, err := os.CreateTemp(e.workDir, "flow_script_*.csx")
+		scriptDir := e.workDir
+		if strings.TrimSpace(scriptDir) == "" {
+			tmpScriptDir, dirErr := os.MkdirTemp("", "flow_csx_*")
+			if dirErr != nil {
+				res.ReturnCode = 1
+				res.ResultsString = fmt.Sprintf("failed to create temp script directory: %v", dirErr)
+				appendWithDuration(res)
+				return true
+			}
+			defer os.RemoveAll(tmpScriptDir)
+			scriptDir = tmpScriptDir
+		}
+		tmpFile, err := os.CreateTemp(scriptDir, "flow_script_*.csx")
 		if err != nil {
 			res.ReturnCode = 1
 			res.ResultsString = fmt.Sprintf("failed to create temp file: %v", err)
@@ -1460,12 +1472,12 @@ func (e *Executor) executeScriptNode(ctx context.Context, script ScriptItem, res
 
 		variables := e.registry.CopyVariables()
 		origEnv := os.Environ()
-		envVars, cliHome := prepareDotnetScriptEnv(origEnv, e.workDir)
+		envVars, cliHome, scriptCacheDir := prepareDotnetScriptEnv(origEnv, e.workDir)
 		for name, val := range variables {
 			envVars = setEnvVar(envVars, name, fmt.Sprintf("%v", val))
 		}
 
-		cmd := buildDotnetScriptCommand(ctx, origEnv, cliHome, tempPath)
+		cmd := buildDotnetScriptCommand(ctx, origEnv, cliHome, scriptCacheDir, tempPath)
 		if e.workDir != "" {
 			cmd.Dir = e.workDir
 		}

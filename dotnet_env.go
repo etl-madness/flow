@@ -122,13 +122,14 @@ func resolveFallbackDotnetHome() string {
 
 // prepareDotnetScriptEnv configures environment variables for dotnet-script / csx child
 // processes:
-//   - When workDir is set (e.g. go-flowAPI per-job workspace), DOTNET_CLI_HOME, HOME/USERPROFILE,
-//     and NUGET_PACKAGES default to <workDir>/.dotnet_home so all .NET state is isolated per run
-//     and cleaned up automatically with the job workspace (while honoring explicit operator
-//     overrides for DOTNET_CLI_HOME or NUGET_PACKAGES if configured and writable).
-//   - When workDir is empty (standalone CLI), an unset or unwritable HOME/USERPROFILE falls back
-//     to a writable directory under os.TempDir() so .NET never attempts '/.dotnet'.
-func prepareDotnetScriptEnv(baseEnv []string, workDir string) ([]string, string) {
+//   - Isolates DOTNET_CLI_HOME, HOME/USERPROFILE, NUGET_PACKAGES, XDG_CACHE_HOME,
+//     DOTNET_SCRIPT_CACHE_LOCATION, and TMPDIR/TEMP/TMP into dedicated subdirectories under
+//     <workDir>/.dotnet_home when workDir is set. Keeping TMPDIR and DOTNET_SCRIPT_CACHE_LOCATION
+//     disjoint from workDir prevents dotnet-script on FreeBSD/Unix/Windows from treating the
+//     temporary flow_script_*.csx file itself as its temp folder (<file>.csx/execution-cache).
+//   - Falls back to a writable directory under os.TempDir() when workDir is empty and HOME is
+//     unset, '/', or unwritable.
+func prepareDotnetScriptEnv(baseEnv []string, workDir string) ([]string, string, string) {
 	envVars := applyWorkDirEnv(baseEnv, workDir)
 
 	homeKey := homeEnvKey()
@@ -137,6 +138,8 @@ func prepareDotnetScriptEnv(baseEnv []string, workDir string) ([]string, string)
 	trimmedWorkDir := strings.TrimSpace(workDir)
 
 	var cliHome string
+	var scriptCacheDir string
+
 	if trimmedWorkDir != "" {
 		if dotnetCLIHome != "" && isUsableDotnetHome(dotnetCLIHome) {
 			cliHome = filepath.Clean(dotnetCLIHome)
@@ -152,6 +155,31 @@ func prepareDotnetScriptEnv(baseEnv []string, workDir string) ([]string, string)
 			envVars = setEnvVar(envVars, "DOTNET_CLI_HOME", cliHome)
 			envVars = setEnvVar(envVars, homeKey, cliHome)
 
+			// Place TMPDIR/TEMP/TMP and XDG_CACHE_HOME inside dedicated subdirectories of cliHome
+			// (still confined inside workDir when cliHome is <workDir>/.dotnet_home), strictly
+			// disjoint from <workDir>/flow_script_*.csx so dotnet-script never collides with the .csx file.
+			dotnetTmpDir := filepath.Join(cliHome, "tmp")
+			if err := os.MkdirAll(dotnetTmpDir, 0700); err == nil {
+				envVars = setEnvVar(envVars, "TMPDIR", dotnetTmpDir)
+				envVars = setEnvVar(envVars, "TEMP", dotnetTmpDir)
+				envVars = setEnvVar(envVars, "TMP", dotnetTmpDir)
+			}
+			xdgCacheDir := filepath.Join(cliHome, "cache")
+			if err := os.MkdirAll(xdgCacheDir, 0700); err == nil {
+				envVars = setEnvVar(envVars, "XDG_CACHE_HOME", xdgCacheDir)
+			}
+
+			explicitScriptCache := strings.TrimSpace(getEnvVar(envVars, "DOTNET_SCRIPT_CACHE_LOCATION"))
+			if explicitScriptCache != "" && ensureWritableDir(explicitScriptCache) {
+				scriptCacheDir = filepath.Clean(explicitScriptCache)
+			} else {
+				candCache := filepath.Join(cliHome, "script-cache")
+				if ensureWritableDir(candCache) {
+					scriptCacheDir = filepath.Clean(candCache)
+					envVars = setEnvVar(envVars, "DOTNET_SCRIPT_CACHE_LOCATION", scriptCacheDir)
+				}
+			}
+
 			nugetPkgs := strings.TrimSpace(getEnvVar(envVars, "NUGET_PACKAGES"))
 			if nugetPkgs == "" || !ensureWritableDir(nugetPkgs) {
 				nugetFallback := filepath.Join(cliHome, ".nuget", "packages")
@@ -160,13 +188,14 @@ func prepareDotnetScriptEnv(baseEnv []string, workDir string) ([]string, string)
 			}
 		}
 	} else {
+		origUsable := isUsableDotnetHome(origHome)
 		switch {
 		case dotnetCLIHome != "" && isUsableDotnetHome(dotnetCLIHome):
 			cliHome = filepath.Clean(dotnetCLIHome)
-			if !isUsableDotnetHome(origHome) {
+			if !origUsable {
 				envVars = setEnvVar(envVars, homeKey, cliHome)
 			}
-		case isUsableDotnetHome(origHome):
+		case origUsable:
 			cliHome = filepath.Clean(origHome)
 			if dotnetCLIHome != "" {
 				envVars = setEnvVar(envVars, "DOTNET_CLI_HOME", cliHome)
@@ -180,8 +209,32 @@ func prepareDotnetScriptEnv(baseEnv []string, workDir string) ([]string, string)
 		}
 
 		if cliHome != "" {
+			if !origUsable {
+				dotnetTmpDir := filepath.Join(cliHome, "tmp")
+				if err := os.MkdirAll(dotnetTmpDir, 0700); err == nil {
+					envVars = setEnvVar(envVars, "TMPDIR", dotnetTmpDir)
+					envVars = setEnvVar(envVars, "TEMP", dotnetTmpDir)
+					envVars = setEnvVar(envVars, "TMP", dotnetTmpDir)
+				}
+				xdgCacheDir := filepath.Join(cliHome, "cache")
+				if err := os.MkdirAll(xdgCacheDir, 0700); err == nil {
+					envVars = setEnvVar(envVars, "XDG_CACHE_HOME", xdgCacheDir)
+				}
+			}
+
+			explicitScriptCache := strings.TrimSpace(getEnvVar(envVars, "DOTNET_SCRIPT_CACHE_LOCATION"))
+			if explicitScriptCache != "" && ensureWritableDir(explicitScriptCache) {
+				scriptCacheDir = filepath.Clean(explicitScriptCache)
+			} else {
+				candCache := filepath.Join(cliHome, ".dotnet", "script-cache")
+				if ensureWritableDir(candCache) {
+					scriptCacheDir = filepath.Clean(candCache)
+					envVars = setEnvVar(envVars, "DOTNET_SCRIPT_CACHE_LOCATION", scriptCacheDir)
+				}
+			}
+
 			nugetPkgs := strings.TrimSpace(getEnvVar(envVars, "NUGET_PACKAGES"))
-			if (nugetPkgs != "" && !ensureWritableDir(nugetPkgs)) || (nugetPkgs == "" && !isUsableDotnetHome(origHome)) {
+			if (nugetPkgs != "" && !ensureWritableDir(nugetPkgs)) || (nugetPkgs == "" && !origUsable) {
 				nugetFallback := filepath.Join(cliHome, ".nuget", "packages")
 				_ = os.MkdirAll(nugetFallback, 0700)
 				envVars = setEnvVar(envVars, "NUGET_PACKAGES", nugetFallback)
@@ -192,8 +245,10 @@ func prepareDotnetScriptEnv(baseEnv []string, workDir string) ([]string, string)
 	envVars = setEnvVarDefault(envVars, "DOTNET_SKIP_FIRST_TIME_EXPERIENCE", "1")
 	envVars = setEnvVarDefault(envVars, "DOTNET_NOLOGO", "1")
 	envVars = setEnvVarDefault(envVars, "DOTNET_CLI_TELEMETRY_OPTOUT", "1")
+	envVars = setEnvVarDefault(envVars, "MSBUILDDISABLENODEREUSE", "1")
+	envVars = setEnvVarDefault(envVars, "DOTNET_CLI_DO_NOT_USE_MSBUILD_SERVER", "1")
 
-	return envVars, cliHome
+	return envVars, cliHome, scriptCacheDir
 }
 
 func isExecutableFile(path string) bool {
@@ -210,11 +265,21 @@ func isExecutableFile(path string) bool {
 	return info.Mode()&0111 != 0
 }
 
+func dotnetScriptArgs(scriptCacheDir, tempPath string) []string {
+	args := make([]string, 0, 4)
+	if strings.TrimSpace(scriptCacheDir) != "" {
+		args = append(args, "-p", scriptCacheDir)
+	}
+	args = append(args, "--no-cache", tempPath)
+	return args
+}
+
 // buildDotnetScriptCommand resolves dotnet-script from PATH or standard tool directories
-// (when dotnet is installed on PATH), falling back to `dotnet script <tempPath>`.
-func buildDotnetScriptCommand(ctx context.Context, origEnv []string, cliHome, tempPath string) *exec.Cmd {
+// (when dotnet is installed on PATH), falling back to `dotnet script ...`.
+func buildDotnetScriptCommand(ctx context.Context, origEnv []string, cliHome, scriptCacheDir, tempPath string) *exec.Cmd {
+	scriptArgs := dotnetScriptArgs(scriptCacheDir, tempPath)
 	if scriptPath, err := exec.LookPath("dotnet-script"); err == nil {
-		return exec.CommandContext(ctx, scriptPath, tempPath)
+		return exec.CommandContext(ctx, scriptPath, scriptArgs...)
 	}
 
 	if dotnetPath, err := exec.LookPath("dotnet"); err == nil {
@@ -237,11 +302,13 @@ func buildDotnetScriptCommand(ctx context.Context, origEnv []string, cliHome, te
 		}
 		for _, cand := range candidates {
 			if isExecutableFile(cand) {
-				return exec.CommandContext(ctx, cand, tempPath)
+				return exec.CommandContext(ctx, cand, scriptArgs...)
 			}
 		}
-		return exec.CommandContext(ctx, dotnetPath, "script", tempPath)
+		dotnetArgs := append([]string{"script"}, scriptArgs...)
+		return exec.CommandContext(ctx, dotnetPath, dotnetArgs...)
 	}
 
-	return exec.CommandContext(ctx, "dotnet", "script", tempPath)
+	dotnetArgs := append([]string{"script"}, scriptArgs...)
+	return exec.CommandContext(ctx, "dotnet", dotnetArgs...)
 }
