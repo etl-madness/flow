@@ -1,4 +1,4 @@
-module github.com/etl-madness/flow
+module github.com/etl-madness/flowcore
 
 go 1.27
 
