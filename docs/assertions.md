@@ -27,7 +27,7 @@ Ensure the active pipeline environment variable matches the production expectati
 
 ```xml
 <pipeline xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
+          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flowcore/main/xsd/pipeline.xsd">
     <variables>
         <variable name="ENV" type="string" value="staging" />
     </variables>
@@ -54,7 +54,7 @@ Run a warning-only assertion that checks an HTTP client's status code, logging a
 
 ```xml
 <pipeline xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
+          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flowcore/main/xsd/pipeline.xsd">
     <flow>
         <http_client id="fetch_health"
                      url="https://api.example.com/health"
@@ -95,7 +95,7 @@ Use the nested `<on_failure>` block to run fallback scripts or cleanup actions w
 
 ```xml
 <pipeline xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
+          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flowcore/main/xsd/pipeline.xsd">
     <databases>
         <database name="temp_db" driver="sqlite" connection_string="./temp.db" />
     </databases>

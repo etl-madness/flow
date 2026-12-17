@@ -45,19 +45,19 @@ func TestValidateXSD_AcceptsHttpAndHttpsXsiAndSchemaLocation(t *testing.T) {
 	}{
 		{
 			"http_xsi_http_loc",
-			`<pipeline xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd"><flow/></pipeline>`,
+			`<pipeline xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://raw.githubusercontent.com/etl-madness/flowcore/main/xsd/pipeline.xsd"><flow/></pipeline>`,
 		},
 		{
 			"http_xsi_https_loc",
-			`<pipeline xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd"><flow/></pipeline>`,
+			`<pipeline xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flowcore/main/xsd/pipeline.xsd"><flow/></pipeline>`,
 		},
 		{
 			"https_xsi_http_loc",
-			`<pipeline xmlns:xsi="https://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd"><flow/></pipeline>`,
+			`<pipeline xmlns:xsi="https://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://raw.githubusercontent.com/etl-madness/flowcore/main/xsd/pipeline.xsd"><flow/></pipeline>`,
 		},
 		{
 			"https_xsi_https_loc",
-			`<pipeline xmlns:xsi="https://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd"><flow/></pipeline>`,
+			`<pipeline xmlns:xsi="https://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flowcore/main/xsd/pipeline.xsd"><flow/></pipeline>`,
 		},
 	}
 
@@ -91,4 +91,3 @@ func TestValidateXSD_AcceptsHttpAndHttpsXsiAndSchemaLocation(t *testing.T) {
 		})
 	}
 }
-

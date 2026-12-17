@@ -152,7 +152,7 @@ When you need to output multiple distinct values from a script to be consumed as
 
 ```xml
 <pipeline xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
+          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flowcore/main/xsd/pipeline.xsd">
     <flow>
         <!-- Step 1: Export a delimited config from Go -->
         <script id="GenerateParams" language="go" output_variable="MultiParams">
@@ -195,7 +195,7 @@ For complex, structured data, you can output a JSON string, capture it, and pars
 
 ```xml
 <pipeline xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
+          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flowcore/main/xsd/pipeline.xsd">
     <flow>
         <!-- Step 1: Query database config details, formatting output as JSON -->
         <script id="FetchServiceConfig" language="go" output_variable="ServiceJSON">
@@ -253,7 +253,7 @@ You can easily pass state between dynamic Go interpreter scripts and C# process-
 
 ```xml
 <pipeline xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
+          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flowcore/main/xsd/pipeline.xsd">
     <variables>
         <variable name="Threshold" type="int" value="42" />
     </variables>
