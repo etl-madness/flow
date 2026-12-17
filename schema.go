@@ -1,5 +1,4 @@
-package flow
-
+package flowcore
 import (
 	_ "embed"
 )

@@ -2,7 +2,7 @@
 // orchestration and stream ETL library for Go. It allows developers to programmatically
 // load, validate, and execute complex pipeline AST nodes (such as loops, parallel batches,
 // and dynamic SQL/Go scripts) from XML configuration files.
-package flow
+package flowcore
 
 import (
 	"bytes"
