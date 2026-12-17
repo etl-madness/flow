@@ -64,7 +64,7 @@ Submits a compiled Spark JAR on HDFS using structured XML attributes, waits for 
 
 ```xml
 <pipeline xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
+          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flowcore/main/xsd/pipeline.xsd">
     <variables>
         <variable name="LIVY_URL" type="string" value="http://livy.internal:8998" />
         <variable name="RUN_DATE" type="string" value="2026-12-03" />
@@ -192,7 +192,7 @@ Submits a YARN application directly to the ResourceManager REST API (see [`docs/
 
 ```xml
 <pipeline xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
+          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flowcore/main/xsd/pipeline.xsd">
     <variables>
         <variable name="RUN_DATE" type="string" value="2026-12-03" />
     </variables>

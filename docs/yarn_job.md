@@ -61,7 +61,7 @@ Submits a YARN application, waits for completion, captures the `application-id`,
 
 ```xml
 <pipeline xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
+          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flowcore/main/xsd/pipeline.xsd">
     <variables>
         <variable name="YARN_RM_URL" type="string" value="http://rm.internal:8088" />
         <variable name="RUN_DATE" type="string" value="2026-12-03" />
@@ -195,7 +195,7 @@ Combines `<hdfs>` and `<yarn_job>` in a single pipeline: uploads a local batch f
 
 ```xml
 <pipeline xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
+          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flowcore/main/xsd/pipeline.xsd">
     <variables>
         <variable name="BATCH_ID" type="string" value="20261203" />
     </variables>

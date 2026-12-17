@@ -108,7 +108,7 @@ A clean, minimal example demonstrating table setup, standard `<sql>` querying in
 
 ```xml
 <pipeline xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
+          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flowcore/main/xsd/pipeline.xsd">
     <databases>
         <database name="oltp_db" driver="postgres" connection_string="postgresql://app:secret@localhost:5432/orders_app" />
         <database name="reporting_db" driver="sqlite" connection_string="./reporting.db" />
@@ -162,7 +162,7 @@ This production-grade script executes a high-volume data warehouse consolidation
 
 ```xml
 <pipeline xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
+          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flowcore/main/xsd/pipeline.xsd">
     <databases>
         <database name="dw_sqlserver"
                   driver="sqlserver"
@@ -316,7 +316,7 @@ This example replicates 20 million rows from a PostgreSQL transaction log into a
 
 ```xml
 <pipeline xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
+          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flowcore/main/xsd/pipeline.xsd">
     <databases>
         <database name="source_pg"
                   driver="postgres"
