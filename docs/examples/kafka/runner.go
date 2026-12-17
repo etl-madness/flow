@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/etl-madness/flow"
+	"github.com/etl-madness/flowcore"
 )
 
 func run() error {

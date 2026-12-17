@@ -1,3 +1,31 @@
+
+# Release Notes - Flow Pipeline & ETL Engine (v1.6.0)
+
+## Highlights Rebranding
+
+- Updated branding and documentation to reflect the new Flow Pipeline & ETL Engine identity.
+- Repository URLs and references have been updated to reflect the new branding. 
+- Renaming flow go package to [FlowCore](https://github.com/etl-madness/flowcore.git)
+  
+
+|Product|Branding|Repository|
+|---|---|---|
+|Core library|FlowCore|flowcore|
+|Main application|Flow|flow|
+|Command-line runtime|FlowCLI|flow-cli|
+|REST service|FlowAPI|flow-api|
+|Web interface|FlowUI|flow-ui|
+
+## FreeBSD / BSD C# (`csx`) `execution-cache` Fix & Isolated `dotnet-script` Temp/Cache Subdirectories
+
+- **FreeBSD / BSD `dotnet-script` `execution-cache` Workaround (`dotnet_env.go`, `executor.go`)**:
+  - Upstream `dotnet-script` (`ScriptEnvironment.GetPlatformIdentifier()`) only checks `osx` and `linux`, misidentifying FreeBSD/OpenBSD/other Unix platforms as `"win"` (`IsWindows == true`) and causing `FileUtils.GetPathToScriptTempFolder` to return the `.csx` file path itself (`DirectoryNotFoundException` on `.../flow_script_*.csx/execution-cache`).
+  - On non-Linux/non-macOS Unix platforms (including FreeBSD and OpenBSD), `flow` now invokes `dotnet-script --no-cache eval '#load "<tempPath>"'`, routing through `ExecuteCodeCommand` while preserving full `#r "nuget: ..."`, `#load`, `async`/`await`, and file/line stack traces.
+- **Disjoint Temp/Cache Subdirectories & Clean MSBuild Teardown (`dotnet_env.go`, `executor.go`, `dotnet_env_test.go`)**:
+  - Isolates `TMPDIR`/`TEMP`/`TMP` (`<cliHome>/tmp`), `DOTNET_SCRIPT_CACHE_LOCATION` (`<cliHome>/script-cache`), and `XDG_CACHE_HOME` (`<cliHome>/cache`) into dedicated subdirectories disjoint from `flow_script_*.csx`, materializes standalone (`workDir == ""`) `.csx` scripts inside a dedicated `flow_csx_*` subdirectory, passes `--no-cache` across all platforms, and sets `MSBUILDDISABLENODEREUSE=1` and `DOTNET_CLI_DO_NOT_USE_MSBUILD_SERVER=1` so background MSBuild workers never hold open handles during workspace cleanup.
+
+---
+
 # Release Notes - Flow Pipeline & ETL Engine (v1.5.4)
 
 ## C# (`csx`) Per-Job `.NET` Home Isolation & XSD `XMLSchema-instance` Compatibility
@@ -5,7 +33,7 @@
 - **C# (`csx` / `dotnet-script`) Per-Job `.NET` Home Isolation & Unwritable `HOME` Fallback (`dotnet_env.go`, `executor.go`)**:
   - When `workDir` is set (such as `go-flowAPI` per-job workspaces), `DOTNET_CLI_HOME`, `HOME`/`USERPROFILE`, and `NUGET_PACKAGES` automatically default to `<workDir>/.dotnet_home` (preserving explicit writable `DOTNET_CLI_HOME` or `NUGET_PACKAGES` overrides) so all `.NET` CLI sentinel files, Roslyn caches, and NuGet packages are isolated per run and cleaned up automatically when the job workspace is removed.
   - When `workDir` is empty and `HOME`/`USERPROFILE` is unset, `/`, or unwritable (e.g., `systemd` `ProtectHome=true` or non-root containers), `flow` falls back to a writable directory under `os.TempDir()` instead of failing with `UnauthorizedAccessException` on `/.dotnet`.
-  - Sets `DOTNET_SKIP_FIRST_TIME_EXPERIENCE=1`, `DOTNET_NOLOGO=1`, `DOTNET_CLI_TELEMETRY_OPTOUT=1`, `MSBUILDDISABLENODEREUSE=1`, and `DOTNET_CLI_DO_NOT_USE_MSBUILD_SERVER=1` by default (preventing first-run CLI banners from polluting `output_variable` and avoiding lingering MSBuild workers), isolates `TMPDIR`/`TEMP`/`TMP` and `DOTNET_SCRIPT_CACHE_LOCATION` (`-p <cacheDir> --no-cache`) into dedicated `<cliHome>` subdirectories disjoint from `flow_script_*.csx` (fixing `flow_script_*.csx/execution-cache` collisions on FreeBSD/Unix), and checks `/opt/dotnet-tools`, `/usr/local/bin`, and `.dotnet/tools` when resolving `dotnet-script`.
+  - Sets `DOTNET_SKIP_FIRST_TIME_EXPERIENCE=1`, `DOTNET_NOLOGO=1`, and `DOTNET_CLI_TELEMETRY_OPTOUT=1` by default (preventing first-run CLI banners from polluting `output_variable`) and checks `/opt/dotnet-tools`, `/usr/local/bin`, and `.dotnet/tools` when resolving `dotnet-script`.
 - **XSD `http://` & `https://` `XMLSchema-instance` Validation (`xsd/pipeline.xsd`, `schema_test.go`)**:
   - Added `<xs:anyAttribute namespace="https://www.w3.org/2001/XMLSchema-instance" processContents="skip" />` to `<pipeline>` in `xsd/pipeline.xsd` so pipelines validate cleanly with either `http://` or `https://` for both `xmlns:xsi` and `xsi:noNamespaceSchemaLocation` while continuing to reject unknown attributes.
 - **Tests & Documentation**: Added `dotnet_env_test.go` and `schema_test.go` coverage and updated [docs/package_guide.md](docs/package_guide.md).
