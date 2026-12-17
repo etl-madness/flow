@@ -1,6 +1,9 @@
 
 # Release Notes - Flow Pipeline & ETL Engine (v1.6.0)
 
+## Fixing etl-madness/flow/main/xsd References to etl-madness/flowcore/main/xsd
+- Updated all references to the XSD schema location from `https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd` to `https://raw.githubusercontent.com/etl-madness/flowcore/main/xsd/pipeline.xsd` in documentation and code examples.
+- 
 ## Highlights Rebranding
 
 - Updated branding and documentation to reflect the new Flow Pipeline & ETL Engine identity.
