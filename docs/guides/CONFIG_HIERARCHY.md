@@ -1,6 +1,6 @@
 # Configuration & Execution Hierarchy
 
-`go-flow` uses a hierarchical configuration model to separate pipeline logic from environment-specific settings. This allows you to maintain a single pipeline definition while deploying it across different environments (Dev, Staging, Prod) simply by swapping configuration files or CLI arguments.
+`flow` uses a hierarchical configuration model to separate pipeline logic from environment-specific settings. This allows you to maintain a single pipeline definition while deploying it across different environments (Dev, Staging, Prod) simply by swapping configuration files or CLI arguments.
 
 ## Configuration Hierarchy
 

@@ -1,6 +1,6 @@
 <pipeline description="Example pipeline demonstrating parallel execution of tasks"
     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-    xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
+    xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flowcore/main/xsd/pipeline.xsd">
     <!-- 1. GLOBAL VARIABLES -->
     <variables>
         <variable name="PrimaryDBConnStr" description="Connection string for the primary database"

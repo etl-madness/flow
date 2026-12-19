@@ -2,7 +2,7 @@
 # Builds an OpenBSD (.tgz) package for ETL Madness Flow using pkg_create(1).
 # Installs binaries (flow, crypto_tool, db_importer), man pages, GNU Info
 # manual, XSD schemas, and license under /opt/flow, plus @sample config
-# /etc/profile.d/go-flow.sh.
+# /etc/profile.d/flow.sh.
 # Does NOT install any /etc/rc.d daemon/service script.
 
 set -eu
@@ -76,7 +76,7 @@ cp "${DOC_TMP}/info/dir" "${STAGE_DIR}/opt/flow/share/info/dir"
 cp "${REPO_ROOT}/xsd/pipeline.xsd" "${STAGE_DIR}/opt/flow/share/xsd/pipeline.xsd"
 cp "${REPO_ROOT}/xsd/options.xsd" "${STAGE_DIR}/opt/flow/share/xsd/options.xsd"
 cp "${REPO_ROOT}/LICENSE" "${STAGE_DIR}/opt/flow/share/licenses/LICENSE"
-cp "${PACKAGING_DIR}/etc/profile.d/go-flow.sh" "${STAGE_DIR}/opt/flow/share/examples/go-flow.sh"
+cp "${PACKAGING_DIR}/etc/profile.d/flow.sh" "${STAGE_DIR}/opt/flow/share/examples/flow.sh"
 
 chmod 0644 \
     "${STAGE_DIR}/opt/flow/share/man/man1/"*.1 \
@@ -85,7 +85,7 @@ chmod 0644 \
     "${STAGE_DIR}/opt/flow/share/info/dir" \
     "${STAGE_DIR}/opt/flow/share/xsd/"*.xsd \
     "${STAGE_DIR}/opt/flow/share/licenses/LICENSE" \
-    "${STAGE_DIR}/opt/flow/share/examples/go-flow.sh"
+    "${STAGE_DIR}/opt/flow/share/examples/flow.sh"
 
 cp "${PACKAGING_DIR}/openbsd/PLIST.tmpl" "$PLIST_FILE"
 

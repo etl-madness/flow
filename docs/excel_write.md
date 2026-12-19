@@ -19,7 +19,7 @@ Extract a report directly from a SQL database and save it as a native `.xlsx` fi
 
 ```xml
 <pipeline xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
+          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flowcore/main/xsd/pipeline.xsd">
     <databases>
         <database name="erp_db" connection_string="sqlserver://user:pass@localhost:1433" />
     </databases>
@@ -39,7 +39,7 @@ Use pipeline variables to dynamically name the output file and filter the SQL qu
 
 ```xml
 <pipeline xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
+          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flowcore/main/xsd/pipeline.xsd">
     <variables>
         <variable name="REPORT_MONTH" type="string" value="August_2026" />
         <variable name="DEPT_ID" type="int" value="42" />
@@ -61,7 +61,7 @@ Extract multiple datasets simultaneously from the database into different Excel 
 
 ```xml
 <pipeline xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
+          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flowcore/main/xsd/pipeline.xsd">
     <flow>
         <parallel max_threads="3">
             <excel_write file="./exports/dashboard/Sales.xlsx" sheet="Sales_Data" db="warehouse">
@@ -86,7 +86,7 @@ You can create multiple sheets within a single Excel file by specifying differen
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
 <pipeline xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
+          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flowcore/main/xsd/pipeline.xsd">
 <pipeline description="Monthly Sales and Inventory Report Pipeline">
     <databases>
         <database name="sales_db" 

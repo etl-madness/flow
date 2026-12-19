@@ -96,7 +96,7 @@ go run mssql_importer.go -dsn "sqlserver://sa:Password123!@localhost:1433?databa
 go run mssql_importer.go -action export -dsn "sqlserver://sa:Password123!@localhost:1433?database=master&trustServerCertificate=true" -table pipeline -name "github_ai_credit_usage" -file "github_ai_credit_usage_decrypted.xml" -encrypted -key-file "/path/to/secret.key"
 ```
 
-### Run Encrypted from Database with go-flow
+### Run Encrypted from Database with flow
 ```shell
 flow.exe -encrypted -key-file "/path/to/secret.key" -options "sql://sqlserver@sqlserver://sa:Password123!@localhost:1433?database=master&trustServerCertificate=true#table=dbo.flow_options_content&name=OPTIONS_GITHUB_AI_CREDIT_USAGE"
 ```

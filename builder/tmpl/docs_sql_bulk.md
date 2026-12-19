@@ -46,7 +46,7 @@ Streams aggregated daily orders directly from a production PostgreSQL instance i
 
 ```xml
 <pipeline xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
+          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flowcore/main/xsd/pipeline.xsd">
     <databases>
         <database name="oltp_pg" driver="postgres" connection_string="postgresql://app:secret@pg-primary:5432/orders" />
         <database name="reporting_sqlite" driver="sqlite" connection_string="./reporting_daily.db" />
@@ -97,7 +97,7 @@ Transfers millions of transaction records from a transactional PostgreSQL log in
 
 ```xml
 <pipeline xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
+          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flowcore/main/xsd/pipeline.xsd">
     <databases>
         <database name="source_pg" 
                   driver="postgres" 

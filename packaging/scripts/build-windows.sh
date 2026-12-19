@@ -12,7 +12,7 @@ SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 FLOW_VERSION=$(resolve_version)
 GOARCH_TARGET=$(normalize_goarch "${GOARCH:-${1:-amd64}}")
 WIN_FORMAT="${WIN_FORMAT:-all}"
-RELEASE_BASE_URL="${RELEASE_BASE_URL:-https://github.com/etl-madness/go-flow/releases/download/v${FLOW_VERSION}}"
+RELEASE_BASE_URL="${RELEASE_BASE_URL:-https://github.com/etl-madness/flow/releases/download/v${FLOW_VERSION}}"
 RELEASE_BASE_URL="${RELEASE_BASE_URL%/}"
 UPGRADE_CODE="{8D4A7E29-6C3F-4B18-9E52-3F71C0A8E412}"
 USER_UPGRADE_CODE="{0B173807-33CB-43E7-96AE-8AC4741ECEE7}"
@@ -114,7 +114,7 @@ INSTALLERS_TMP="${WORK_DIR}/installers.yaml.part"
 : > "$INSTALLERS_TMP"
 
 if [ "$WIN_FORMAT" = "all" ] || [ "$WIN_FORMAT" = "zip" ]; then
-    ZIP_NAME="go-flow-${FLOW_VERSION}-windows-${GOARCH_TARGET}.zip"
+    ZIP_NAME="flow-${FLOW_VERSION}-windows-${GOARCH_TARGET}.zip"
     OUT_ZIP="${DIST_DIR}/${ZIP_NAME}"
     rm -f "$OUT_ZIP"
     log_info "Creating portable Windows archive: ${OUT_ZIP}"
@@ -162,7 +162,7 @@ if [ "$WIN_FORMAT" = "all" ] || [ "$WIN_FORMAT" = "msi" ]; then
             scope_upgrade_code="$USER_UPGRADE_CODE"
             display_name="ETL Madness Flow (Current User)"
         fi
-        MSI_NAME="go-flow-${FLOW_VERSION}-windows-${GOARCH_TARGET}${suffix}.msi"
+        MSI_NAME="flow-${FLOW_VERSION}-windows-${GOARCH_TARGET}${suffix}.msi"
         OUT_MSI="${DIST_DIR}/${MSI_NAME}"
         PRODUCT_CODE=$(deterministic_product_code "$scope")
 
@@ -227,18 +227,18 @@ PackageVersion: ${FLOW_VERSION}
 PackageLocale: en-US
 Publisher: ETL Madness
 PublisherUrl: https://github.com/etl-madness
-PublisherSupportUrl: https://github.com/etl-madness/go-flow/issues
+PublisherSupportUrl: https://github.com/etl-madness/flow/issues
 PackageName: ETL Madness Flow
-PackageUrl: https://github.com/etl-madness/go-flow
+PackageUrl: https://github.com/etl-madness/flow
 License: MIT
-LicenseUrl: https://github.com/etl-madness/go-flow/blob/main/LICENSE
+LicenseUrl: https://github.com/etl-madness/flow/blob/main/LICENSE
 ShortDescription: Lightweight XML-driven ETL pipeline engine, crypto_tool, and db_importer.
 Description: >-
   ETL Madness Flow is a zero-dependency Go ETL execution engine and workflow orchestrator
   comprising flow (core pipeline runner, validator, and HTMX visual builder),
   crypto_tool (AES-256-GCM encryption and OpenSSL/OpenPGP/PKCS#7 digital signatures),
   and db_importer (SQL Server XML repository importer and exporter).
-Moniker: go-flow
+Moniker: flow
 Tags:
   - cli
   - database

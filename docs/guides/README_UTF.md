@@ -1,6 +1,6 @@
-# UTF-8 & UTF-16 Encoding Guide for Go-Flow
+# UTF-8 & UTF-16 Encoding Guide for flow
 
-This guide explains how to use **Go-Flow** with UTF-8 and UTF-16 encoded XML pipelines, environment configuration overrides, pre-baked CLI options, and database-resident XML storage (e.g., Microsoft SQL Server `NVARCHAR(MAX)`).
+This guide explains how to use **flow** with UTF-8 and UTF-16 encoded XML pipelines, environment configuration overrides, pre-baked CLI options, and database-resident XML storage (e.g., Microsoft SQL Server `NVARCHAR(MAX)`).
 
 ---
 
@@ -11,19 +11,19 @@ Modern enterprise environments frequently combine Unix/Linux microservices and M
 * **PowerShell**: Default redirection and `Out-File` operators on Windows PowerShell produce UTF-16LE files with a Byte Order Mark (`0xFF 0xFE`).
 * **Legacy SSIS & DTS Packages**: XML configuration packages exported from Microsoft ETL tools often default to UTF-16 declarations (`<?xml version="1.0" encoding="UTF-16"?>`).
 
-**Go-Flow automatically detects and normalizes all UTF-8 and UTF-16 encoding variants at runtime.** You do not need to convert files manually before running pipelines or validating schemas.
+**flow automatically detects and normalizes all UTF-8 and UTF-16 encoding variants at runtime.** You do not need to convert files manually before running pipelines or validating schemas.
 
 ---
 
 ## 2. CLI Execution with UTF-16 Files
 
-Go-Flow transparently handles UTF-16 files across all CLI inputs (`-file`, `-config`, `-options`).
+flow transparently handles UTF-16 files across all CLI inputs (`-file`, `-config`, `-options`).
 
 ### Running a UTF-16 Pipeline File
 ```shell
 flow.exe -file "C:\pipelines\nightly_billing.xml"
 ```
-Even if `nightly_billing.xml` is saved as UTF-16LE with BOM and begins with `<?xml version="1.0" encoding="UTF-16"?>`, Go-Flow normalizes the byte stream and executes all nodes cleanly.
+Even if `nightly_billing.xml` is saved as UTF-16LE with BOM and begins with `<?xml version="1.0" encoding="UTF-16"?>`, flow normalizes the byte stream and executes all nodes cleanly.
 
 ### Running with UTF-16 Config Overrides
 ```shell
@@ -41,7 +41,7 @@ Options files (which can specify `-file`, `-config`, and `-vars`) may also be au
 ```shell
 flow.exe -file "C:\pipelines\nightly_billing.xml" -validate
 ```
-Go-Flow uses `xmllint` under the hood. It normalizes UTF-16 bytes into standard UTF-8 and pipes them directly to `xmllint`'s standard input. Schema validation succeeds without altering the file on disk.
+flow uses `xmllint` under the hood. It normalizes UTF-16 bytes into standard UTF-8 and pipes them directly to `xmllint`'s standard input. Schema validation succeeds without altering the file on disk.
 
 ---
 
@@ -63,9 +63,9 @@ CREATE TABLE dbo.flow_pipeline_content (
 ```
 
 ### How Database Loading Works
-1. Go-Flow executes the SQL query using `database/sql`.
+1. flow executes the SQL query using `database/sql`.
 2. The SQL Server TDS driver fetches the `NVARCHAR(MAX)` column into a Go UTF-8 string or raw byte slice.
-3. Go-Flow's resource loader inspects the byte payload. If the string contains an `encoding="UTF-16"` XML declaration or BOM units, it normalizes the stream into valid UTF-8 and updates the declaration to `encoding="UTF-8"`.
+3. flow's resource loader inspects the byte payload. If the string contains an `encoding="UTF-16"` XML declaration or BOM units, it normalizes the stream into valid UTF-8 and updates the declaration to `encoding="UTF-8"`.
 4. Go's standard XML parser compiles the pipeline AST without error.
 
 ---

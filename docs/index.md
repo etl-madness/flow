@@ -1,14 +1,14 @@
 ---
-title: Flow (go-flow) Documentation Hub
+title: Flow (flow) Documentation Hub
 description: Single-Binary, Zero-Dependency ETL & Workflow Orchestration Engine in Go with an Embedded HTMX Visual Studio
 ---
 
-# Flow (`go-flow`) Documentation Hub
+# Flow (`flow`) Documentation Hub
 
 > **Slashing ETL Madness with Go, HTMX, and Declarative Pipelines**  
 > **Current Version:** `1.1.24` | **Runtime:** Single-Binary Go (`flow.exe` / `flow`) | **Visual Studio:** `flow -builder`
 
-**Flow** (`go-flow`) is an enterprise-grade, single-binary ETL and workflow orchestration engine written in Go. It combines declarative, Git-friendly XML pipeline definitions with an embedded HTMX visual web builder (`-builder`), multi-engine relational and Key-Value database connectors, $O(1)$-memory bulk streaming replication, in-process Go (via Yaegi) and Lua (via Gopher-Lua) scripting, cross-platform AES-256-GCM encryption, and multi-standard digital signatures.
+**Flow** (`flow`) is an enterprise-grade, single-binary ETL and workflow orchestration engine written in Go. It combines declarative, Git-friendly XML pipeline definitions with an embedded HTMX visual web builder (`-builder`), multi-engine relational and Key-Value database connectors, $O(1)$-memory bulk streaming replication, in-process Go (via Yaegi) and Lua (via Gopher-Lua) scripting, cross-platform AES-256-GCM encryption, and multi-standard digital signatures.
 
 ---
 
@@ -38,7 +38,7 @@ Traditional enterprise data orchestration forces teams to choose between heavywe
 
 **Flow** eliminates both extremes by compiling the entire orchestration runtime, database drivers, scripting interpreter, cryptographic verifier, and visual web studio into a **single zero-dependency binary**.
 
-| Capability | Traditional Python / Cluster (Airflow, Prefect) | Legacy Enterprise GUI (SSIS, Informatica) | **Flow (`go-flow`)** |
+| Capability | Traditional Python / Cluster (Airflow, Prefect) | Legacy Enterprise GUI (SSIS, Informatica) | **Flow (`flow`)** |
 | :--- | :--- | :--- | :--- |
 | **Deployment Footprint** | Multi-container cluster, Redis/Celery, Python venvs | Heavy Windows server licenses & proprietary agents | **Single static binary (~30 MB), zero runtime dependencies** |
 | **Authoring Experience** | Imperative Python code only | Desktop-only drag-and-drop | **Bidirectional: Embedded Web UI (`-builder`) + Git-friendly XML** |
@@ -254,7 +254,7 @@ go build -o crypto_tool.exe ./crypto_tool
 <?xml version="1.0" encoding="UTF-8"?>
 <pipeline description="Customer Analytics Sync &amp; Executive Report"
           xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/go-flow/main/xsd/pipeline.xsd">
+          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
 
     <variables>
         <variable name="MinSpend" type="float" value="5000.00" description="Minimum customer spend filter" />

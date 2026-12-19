@@ -14,8 +14,8 @@ import (
 	"time"
 	"unicode/utf16"
 
-	"github.com/etl-madness/flow"
-	"github.com/etl-madness/flow/flowcrypto"
+	"github.com/etl-madness/flowcore"
+	"github.com/etl-madness/flowcore/flowcrypto"
 	_ "github.com/microsoft/go-mssqldb"
 )
 
@@ -53,7 +53,7 @@ func loadProductMetadata() productMetadata {
 	return metadata
 }
 
-var activeImporterTables = flow.DefaultTableConfig()
+var activeImporterTables = flowcore.DefaultTableConfig()
 
 func resolveImportTarget(table string) (string, string, error) {
 	switch strings.ToLower(strings.TrimSpace(table)) {
@@ -132,7 +132,7 @@ func main() {
 		cfgPath = strings.TrimSpace(os.Getenv("FLOW_TABLES_CONFIG"))
 	}
 	if cfgPath != "" {
-		loaded, err := flow.LoadTableConfigFile(cfgPath)
+		loaded, err := flowcore.LoadTableConfigFile(cfgPath)
 		if err != nil {
 			log.Fatalf("Failed loading -tables-config %q: %v", cfgPath, err) // #nosec G706 -- %q escapes control characters and newlines
 		}

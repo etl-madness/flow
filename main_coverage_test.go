@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/etl-madness/flow"
+	"github.com/etl-madness/flowcore"
 )
 
 func runCLIForTest(t *testing.T, args ...string) int {
@@ -54,11 +54,11 @@ func TestApplyFlowTableConfigAndImportExportDialects(t *testing.T) {
 	t.Cleanup(func() { _ = applyFlowTableConfig(origCfg) })
 
 	// Invalid table config
-	if err := applyFlowTableConfig(flow.TableConfig{Schema: "bad;schema"}); err == nil {
+	if err := applyFlowTableConfig(flowcore.TableConfig{Schema: "bad;schema"}); err == nil {
 		t.Fatal("expected error for invalid table config")
 	}
 	// Valid table config
-	validCfg := flow.DefaultTableConfig()
+	validCfg := flowcore.DefaultTableConfig()
 	validCfg.Schema = "etl"
 	if err := applyFlowTableConfig(validCfg); err != nil {
 		t.Fatalf("applyFlowTableConfig failed: %v", err)

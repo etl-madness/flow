@@ -6,7 +6,7 @@
 .DESCRIPTION
     Compiles flow.exe, crypto_tool.exe, and db_importer.exe (with no Windows service),
     bundles XSD schemas and CLI/XML documentation, builds:
-      1. go-flow-<version>-windows-<arch>.zip (WinGet NestedInstallerType: portable)
+      1. flow-<version>-windows-<arch>.zip (WinGet NestedInstallerType: portable)
       2. Machine and current-user .msi installers (WiX v4/v5/v6 or WiX v3)
     and generates WinGet manifests in packaging/dist/winget/e/ETLMadness/GoFlow/<version>/.
 
@@ -59,7 +59,8 @@ if ([string]::IsNullOrWhiteSpace($Version)) {
         if ($LASTEXITCODE -eq 0 -and -not [string]::IsNullOrWhiteSpace($rawTag)) {
             $Version = $rawTag
         }
-    } catch {
+    }
+    catch {
         throw "Cannot determine version from Git. Specify -Version or set VERSION. $($_.Exception.Message)"
     }
 }
@@ -74,7 +75,7 @@ if ([string]::IsNullOrWhiteSpace($Version)) {
 }
 
 if ([string]::IsNullOrWhiteSpace($ReleaseBaseUrl)) {
-    $ReleaseBaseUrl = "https://github.com/etl-madness/go-flow/releases/download/v$Version"
+    $ReleaseBaseUrl = "https://github.com/etl-madness/flow/releases/download/v$Version"
 }
 $ReleaseBaseUrl = $ReleaseBaseUrl.TrimEnd('/')
 
@@ -111,9 +112,10 @@ function Get-DeterministicProductCode {
         # RFC 4122 version 4/5 variant bits
         $guidBytes[7] = ($guidBytes[7] -band 0x0F) -bor 0x50
         $guidBytes[8] = ($guidBytes[8] -band 0x3F) -bor 0x80
-        $g = New-Object System.Guid (,$guidBytes)
+        $g = New-Object System.Guid (, $guidBytes)
         return "{$($g.ToString().ToUpperInvariant())}"
-    } finally {
+    }
+    finally {
         $sha.Dispose()
     }
 }
@@ -179,7 +181,8 @@ function Stage-WindowsPayload {
 
         go build -trimpath -ldflags="$ldflags" -o (Join-Path $binDir "db_importer.exe") ./db_importer
         if ($LASTEXITCODE -ne 0) { throw "go build failed for db_importer.exe (windows/$GoArch)" }
-    } finally {
+    }
+    finally {
         Remove-Item Env:\CGO_ENABLED -ErrorAction SilentlyContinue
         Remove-Item Env:\GOOS -ErrorAction SilentlyContinue
         Remove-Item Env:\GOARCH -ErrorAction SilentlyContinue
@@ -221,10 +224,12 @@ function Build-PortableZip {
                     [System.IO.Compression.CompressionLevel]::Optimal
                 ) | Out-Null
             }
-        } finally {
+        }
+        finally {
             $archive.Dispose()
         }
-    } finally {
+    }
+    finally {
         $zipStream.Dispose()
     }
 }
@@ -261,7 +266,8 @@ function Build-WindowsMsi {
         }
         Invoke-AuthenticodeSign $OutMsi
         return $true
-    } elseif ($candleCmd -and $lightCmd) {
+    }
+    elseif ($candleCmd -and $lightCmd) {
         Write-Host "[INFO] Building $Scope MSI with WiX v3 (candle/light) for $wixArch..."
         $wxs3Path = Join-Path $PackagingDir "windows\flow-wix3.wxs"
         $wixObj = Join-Path (Split-Path -Parent $StageDir) "flow.wixobj"
@@ -278,7 +284,8 @@ function Build-WindowsMsi {
         if ($LASTEXITCODE -ne 0) { throw "light.exe failed" }
         Invoke-AuthenticodeSign $OutMsi
         return $true
-    } else {
+    }
+    else {
         $msg = "WiX Toolset not found. Install WiX via 'dotnet tool install --global wix' or WiX v3 candle/light to build .msi installers. wixl cannot build the required PATH and registry entries."
         if ($Format -eq "msi" -or $RequireMsi) {
             throw $msg
@@ -305,7 +312,7 @@ foreach ($goArch in $archList) {
     Stage-WindowsPayload -GoArch $goArch -StageDir $stageDir
 
     if ($Format -in @("all", "zip")) {
-        $zipName = "go-flow-$ArtifactVersion-windows-$goArch.zip"
+        $zipName = "flow-$ArtifactVersion-windows-$goArch.zip"
         $zipPath = Join-Path $DistDir $zipName
         Build-PortableZip -StageDir $stageDir -OutZip $zipPath
         $zipSha256 = (Get-FileHash -Algorithm SHA256 -Path $zipPath).Hash.ToUpperInvariant()
@@ -332,7 +339,7 @@ foreach ($goArch in $archList) {
             $suffix = if ($scope -eq "user") { "-user" } else { "" }
             $scopeUpgradeCode = if ($scope -eq "user") { $UserUpgradeCode } else { $UpgradeCode }
             $displayName = if ($scope -eq "user") { "ETL Madness Flow (Current User)" } else { "ETL Madness Flow" }
-            $msiName = "go-flow-$ArtifactVersion-windows-$goArch$suffix.msi"
+            $msiName = "flow-$ArtifactVersion-windows-$goArch$suffix.msi"
             $msiPath = Join-Path $DistDir $msiName
             $productCode = Get-DeterministicProductCode -Ver $Version -GoArch $goArch -Scope $scope
             $msiBuilt = Build-WindowsMsi -GoArch $goArch -StageDir $stageDir -OutMsi $msiPath -ProductCode $productCode -Scope $scope
@@ -383,18 +390,18 @@ PackageVersion: $Version
 PackageLocale: en-US
 Publisher: ETL Madness
 PublisherUrl: https://github.com/etl-madness
-PublisherSupportUrl: https://github.com/etl-madness/go-flow/issues
+PublisherSupportUrl: https://github.com/etl-madness/flow/issues
 PackageName: ETL Madness Flow
-PackageUrl: https://github.com/etl-madness/go-flow
+PackageUrl: https://github.com/etl-madness/flow
 License: MIT
-LicenseUrl: https://github.com/etl-madness/go-flow/blob/main/LICENSE
+LicenseUrl: https://github.com/etl-madness/flow/blob/main/LICENSE
 ShortDescription: Lightweight XML-driven ETL pipeline engine, crypto_tool, and db_importer.
 Description: >-
   ETL Madness Flow is a zero-dependency Go ETL execution engine and workflow orchestrator
   comprising flow (core pipeline runner, validator, and HTMX visual builder),
   crypto_tool (AES-256-GCM encryption and OpenSSL/OpenPGP/PKCS#7 digital signatures),
   and db_importer (SQL Server XML repository importer and exporter).
-Moniker: go-flow
+Moniker: flow
 Tags:
   - cli
   - database

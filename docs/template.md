@@ -87,7 +87,7 @@ No users found in active pipeline batch.
 
 ```xml
 <pipeline xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
+          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flowcore/main/xsd/pipeline.xsd">
     <variables>
         <variable name="USER_NAME" type="string" value="Alice" />
         <variable name="BATCH_ID" type="string" value="B-2026-101" />
@@ -121,7 +121,7 @@ Use `<template>` to build JSON payloads with dynamic values:
 
 ```xml
 <pipeline xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
+          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flowcore/main/xsd/pipeline.xsd">
     <variables>
         <variable name="TRANSACTION_ID" type="string" value="TX-99482" />
         <variable name="AMOUNT" type="float" value="1250.75" />
@@ -157,7 +157,7 @@ Generate dynamic SQL statements based on runtime parameters and execute them wit
 
 ```xml
 <pipeline xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
+          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flowcore/main/xsd/pipeline.xsd">
     <variables>
         <variable name="TARGET_SCHEMA" type="string" value="staging" />
         <variable name="MIN_BALANCE" type="int" value="5000" />
@@ -188,7 +188,7 @@ Generate dynamic SQL statements based on runtime parameters and execute them wit
 
 ```xml
 <pipeline xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
+          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flowcore/main/xsd/pipeline.xsd">
     <variables>
         <variable name="APP_PORT" type="int" value="8080" />
         <variable name="LOG_LEVEL" type="string" value="INFO" />

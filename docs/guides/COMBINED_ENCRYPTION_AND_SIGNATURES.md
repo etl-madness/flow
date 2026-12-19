@@ -6,7 +6,7 @@ This guide explains how to combine **digital signatures** and **AES-256-GCM encr
 
 ## 1. Unified Envelopes vs. Detached Signatures
 
-`go-flow` and its companion tool `crypto_tool` support two distinct distribution models for signed and encrypted pipelines:
+`flow` and its companion tool `crypto_tool` support two distinct distribution models for signed and encrypted pipelines:
 
 | Model | Files on Disk | File Reference in `options.xml` | How Verification Operates |
 | :--- | :---: | :--- | :--- |
@@ -50,7 +50,7 @@ When this happens:
 
 ## 2. The Two Unified Architectures
 
-`go-flow` supports two single-file patterns:
+`flow` supports two single-file patterns:
 
 ### Architecture A: Encrypt-then-Sign (`FLOWSIGNED:v1:` with `-wrap`) &mdash; Recommended
 
@@ -194,7 +194,7 @@ Create your execution options file (`C:\etl\options\daily_sales_options.xml`):
 
 ```xml
 <flow_cli_options xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-    xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/go-flow/main/xsd/options.xsd">
+    xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/options.xsd">
     <options>
         <!-- Single unified file containing signature + encrypted payload -->
         <file>C:\etl\deploy\daily_sales_etl_unified.sec</file>
@@ -414,7 +414,7 @@ Signature VALID (OPENSSL via RSA-SHA256, Signer: Flow Pipeline Signer)
 #### Method B: Using Options File (`/opt/etl/options/daily_sales_options.xml`)
 ```xml
 <flow_cli_options xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-    xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/go-flow/main/xsd/options.xsd">
+    xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/options.xsd">
     <options>
         <file>/opt/etl/deploy/daily_sales_etl_unified.sec</file>
         <format>stream</format>

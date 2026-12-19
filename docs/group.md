@@ -211,7 +211,7 @@ Demonstrates debiting one account, crediting another, and writing an audit trail
 
 ```xml
 <pipeline xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
+          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flowcore/main/xsd/pipeline.xsd">
     <variables>
         <variable name="SenderID" type="int" value="101" />
         <variable name="ReceiverID" type="int" value="202" />
@@ -263,7 +263,7 @@ Demonstrates dialect-aware savepoints. If the nested audit log fails, the inner 
 
 ```xml
 <pipeline xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
+          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flowcore/main/xsd/pipeline.xsd">
     <databases>
         <database name="store_db" driver="sqlserver"
                   connection_string="sqlserver://sql.prod.net:1433?database=Store&amp;integrated+security=true" />
@@ -301,7 +301,7 @@ Demonstrates verifying an external API health check before running a group that 
 
 ```xml
 <pipeline xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
+          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flowcore/main/xsd/pipeline.xsd">
     <variables>
         <variable name="ApiHealthy" type="bool" value="false" />
     </variables>
@@ -351,7 +351,7 @@ Demonstrates streaming active user subscriptions and applying billing renewals, 
 
 ```xml
 <pipeline xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
+          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flowcore/main/xsd/pipeline.xsd">
     <databases>
         <database name="billing_db" driver="mysql"
                   connection_string="root:secret@tcp(127.0.0.1:3306)/billing?parseTime=true" />
@@ -400,7 +400,7 @@ Demonstrates running multi-regional partition archiving concurrently across 3 wo
 
 ```xml
 <pipeline xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
+          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flowcore/main/xsd/pipeline.xsd">
     <databases>
         <database name="eu_db" driver="postgres" connection_string="postgresql://{{PG_USER}}:{{PG_PASSWORD}}@eu-db:5432/main" />
         <database name="us_db" driver="postgres" connection_string="postgresql://{{PG_USER}}:{{PG_PASSWORD}}@us-db:5432/main" />

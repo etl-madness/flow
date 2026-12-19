@@ -27,7 +27,7 @@ import (
 	"net"
 	"sync"
 
-	"github.com/etl-madness/flow"
+	"github.com/etl-madness/flowcore"
 	_ "github.com/go-sql-driver/mysql"
 	_ "github.com/lib/pq"
 	_ "github.com/microsoft/go-mssqldb"
@@ -735,20 +735,20 @@ func (s *Server) handleImportScript(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Validate against flow.ValidateAST
+	// Validate against flowcore.ValidateAST
 	fileBytes, err := os.ReadFile(absPath) // #nosec G304 -- absPath is restricted to working directory by sanitizePath and .xml extension check
 	if err != nil {
 		http.Error(w, fmt.Sprintf("Failed to read file: %v", err), http.StatusInternalServerError)
 		return
 	}
 
-	cfg, err := flow.ParseXMLConfig(fileBytes)
+	cfg, err := flowcore.ParseXMLConfig(fileBytes)
 	if err != nil {
 		http.Error(w, fmt.Sprintf("XML parsing error: %v", err), http.StatusBadRequest)
 		return
 	}
 
-	if err := flow.ValidateAST(cfg.PreflightNodes, cfg.FlowNodes, cfg.Databases); err != nil {
+	if err := flowcore.ValidateAST(cfg.PreflightNodes, cfg.FlowNodes, cfg.Databases); err != nil {
 		http.Error(w, fmt.Sprintf("AST Validation failed: %v", err), http.StatusBadRequest)
 		return
 	}
@@ -1629,7 +1629,7 @@ func (s *Server) handleExecuteStream(w http.ResponseWriter, r *http.Request) {
 
 	exePath, err := os.Executable()
 	if err != nil {
-		exePath = "go-flow"
+		exePath = "flow"
 	}
 
 	var args []string

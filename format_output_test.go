@@ -5,17 +5,17 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/etl-madness/flow"
+	"github.com/etl-madness/flowcore"
 )
 
 func TestFormattedOutput(t *testing.T) {
-	results := []flow.ScriptResult{
+	results := []flowcore.ScriptResult{
 		{ScriptID: "one", ReturnCode: 0, ResultsString: `{"count":2}`},
 		{ScriptID: "two", ReturnCode: 1, ResultsString: "a|b\nc"},
 	}
 	for _, tc := range []struct {
 		name string
-		fn   func(*[]flow.ScriptResult)
+		fn   func(*[]flowcore.ScriptResult)
 		want []string
 	}{
 		{"raw-json", outputRawJSON, []string{`"script_id":"one"`, `"script_id":"two"`}},

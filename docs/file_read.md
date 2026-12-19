@@ -17,7 +17,7 @@ Load a configuration file into memory and POST it to a remote endpoint.
 
 ```xml
 <pipeline xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
+          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flowcore/main/xsd/pipeline.xsd">
     <scripts>
         <file_read file="./data/payload.json" output_variable="JSON_DATA" />
         
@@ -35,7 +35,7 @@ Keep your SQL scripts organized in files, load them dynamically, and execute the
 
 ```xml
 <pipeline xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
+          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flowcore/main/xsd/pipeline.xsd">
     <databases>
         <database name="primary_db" connection_string="sqlserver://user:pass@localhost:1433" />
     </databases>
@@ -54,7 +54,7 @@ Read an existing file, process or modify it using a script (like Go, Bash, or Po
 
 ```xml
 <pipeline xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
+          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flowcore/main/xsd/pipeline.xsd">
     <scripts>
         <!-- 1. Read input CSV -->
         <file_read file="./data/raw_users.csv" output_variable="RAW_CSV" />

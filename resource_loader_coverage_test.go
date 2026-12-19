@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/etl-madness/flow/flowcrypto"
+	"github.com/etl-madness/flowcore/flowcrypto"
 )
 
 func TestResourceSourceLabelVariants(t *testing.T) {
@@ -166,15 +166,15 @@ func TestLoadFromDatabaseDriverAliasesAndErrors(t *testing.T) {
 
 func TestIsCloudMetadataOrLinkLocalIPs(t *testing.T) {
 	cases := map[string]bool{
-		"169.254.169.254":         true,
-		"169.254.10.20":           true,
-		"fe80::1":                 true,
-		"[fe80::1]":               true,
-		"ff02::1":                 true,
-		"instance-data":           true,
+		"169.254.169.254":          true,
+		"169.254.10.20":            true,
+		"fe80::1":                  true,
+		"[fe80::1]":                true,
+		"ff02::1":                  true,
+		"instance-data":            true,
 		"metadata.google.internal": true,
-		"127.0.0.1":               false,
-		"example.com":             false,
+		"127.0.0.1":                false,
+		"example.com":              false,
 	}
 	for host, want := range cases {
 		if got := isCloudMetadataOrLinkLocal(host); got != want {

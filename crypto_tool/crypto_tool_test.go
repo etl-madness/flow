@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/etl-madness/flow/flowcrypto"
+	"github.com/etl-madness/flowcore/flowcrypto"
 )
 
 func TestResolveSecureKeyPrecedence(t *testing.T) {

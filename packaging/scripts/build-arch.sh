@@ -1,7 +1,7 @@
 #!/bin/sh
 # Builds an Arch Linux (.pkg.tar.zst) package for ETL Madness Flow.
 # Installs binaries (flow, crypto_tool, db_importer), man pages, GNU Info
-# manual, and XSDs under /opt/flow, plus /etc/profile.d/go-flow.sh.
+# manual, and XSDs under /opt/flow, plus /etc/profile.d/flow.sh.
 # Does NOT install any background/systemd service.
 
 set -eu
@@ -43,7 +43,7 @@ stage_compressed_docs "${STAGE_SRC}/doc"
 cp "${REPO_ROOT}/xsd/pipeline.xsd" "${STAGE_SRC}/xsd/pipeline.xsd"
 cp "${REPO_ROOT}/xsd/options.xsd" "${STAGE_SRC}/xsd/options.xsd"
 cp "${REPO_ROOT}/LICENSE" "${STAGE_SRC}/LICENSE"
-cp "${PACKAGING_DIR}/etc/profile.d/go-flow.sh" "${STAGE_SRC}/profile.d/go-flow.sh"
+cp "${PACKAGING_DIR}/etc/profile.d/flow.sh" "${STAGE_SRC}/profile.d/flow.sh"
 
 build_with_nfpm() {
     REPO_ROOT="$REPO_ROOT" \
@@ -57,7 +57,7 @@ build_with_nfpm() {
 }
 
 if command -v makepkg >/dev/null 2>&1 && [ "$(id -u)" -ne 0 ]; then
-    TARBALL="${MAKEPKG_DIR}/go-flow-${ARCH_VERSION}-staged.tar.gz"
+    TARBALL="${MAKEPKG_DIR}/flow-${ARCH_VERSION}-staged.tar.gz"
     (
         cd "$STAGE_SRC"
         tar -czf "$TARBALL" bin doc xsd profile.d LICENSE

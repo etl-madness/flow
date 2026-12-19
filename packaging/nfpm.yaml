@@ -11,8 +11,8 @@ maintainer: "ETL Madness <maintainers@etl-madness.invalid>"
 description: |
   ETL Madness Flow pipeline engine, crypto_tool, and db_importer.
   Installs isolated under /opt/flow (binaries, man pages, GNU Info manual,
-  and XSD schemas) with /etc/profile.d/go-flow.sh PATH/INFOPATH integration.
-homepage: "https://github.com/etl-madness/go-flow"
+  and XSD schemas) with /etc/profile.d/flow.sh PATH/INFOPATH integration.
+homepage: "https://github.com/etl-madness/flow"
 license: "MIT"
 
 contents:
@@ -72,8 +72,8 @@ contents:
     dst: "/usr/share/licenses/${PKG_NAME}/LICENSE"
     file_info:
       mode: 0644
-  - src: "${REPO_ROOT}/packaging/etc/profile.d/go-flow.sh"
-    dst: "/etc/profile.d/go-flow.sh"
+  - src: "${REPO_ROOT}/packaging/etc/profile.d/flow.sh"
+    dst: "/etc/profile.d/flow.sh"
     type: "config|noreplace"
     file_info:
       mode: 0644

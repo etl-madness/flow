@@ -124,7 +124,7 @@ Uses `vars.GetNumber`, `vars.GetString`, and `vars.Set` to calculate order total
 
 ```xml
 <pipeline xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
+          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flowcore/main/xsd/pipeline.xsd">
     <variables>
         <variable name="Subtotal" type="number" value="2400.00" />
         <variable name="Region" type="string" value="EU-WEST" />
@@ -180,7 +180,7 @@ Because sequential Lua tables (`{ "a", "b", "c" }`) are automatically converted 
 
 ```xml
 <pipeline xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
+          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flowcore/main/xsd/pipeline.xsd">
     <flow>
         <!-- Build a filtered list of active partitions in Lua -->
         <script id="PreparePartitions" language="lua">
@@ -222,7 +222,7 @@ For larger transformations or shared business rule libraries, store your Lua log
 
 ```xml
 <pipeline xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
+          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flowcore/main/xsd/pipeline.xsd">
     <variables>
         <variable name="SCRIPTS_DIR" type="string" value="./scripts/lua" />
         <variable name="BatchId" type="string" value="BATCH-2026-1101" />

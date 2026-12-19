@@ -1,10 +1,11 @@
 <pipeline xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd"
-          name="debug_while_loop"
-          id="debug_while_loop">
+    xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flowcore/main/xsd/pipeline.xsd"
+    name="debug_while_loop"
+    id="debug_while_loop">
 
     <variables>
-        <variable name="JobStatus" value="RUNNING" type="string" description="State monitored by while loop" />
+        <variable name="JobStatus" value="RUNNING" type="string"
+            description="State monitored by while loop" />
         <variable name="TargetBatch" value="BATCH_2026_10" type="string" />
         <variable name="Threshold" value="100.50" type="float" />
         <variable name="ProcessedCount" value="0" type="int" />
@@ -16,7 +17,7 @@
             Flow automatically injects the zero-based iteration index {{WHILE_INDEX}}.
         -->
         <while id="MonitorWhileLoop" input_variable="JobStatus" equals="RUNNING" max_iterations="5"
-               description="Executes iteratively, dumping all variables at each WHILE_INDEX pass">
+            description="Executes iteratively, dumping all variables at each WHILE_INDEX pass">
 
             <!-- Step 1: Dump all variables at current WHILE_INDEX using host/vars.GetAll() -->
             <script id="DumpVarsInWhile" language="go">

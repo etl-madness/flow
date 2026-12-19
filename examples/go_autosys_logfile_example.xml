@@ -1,6 +1,6 @@
 <pipeline description="ETL pipeline for fetching AutoSys job JIL and loading it into SQL Server"
     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-    xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
+    xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flowcore/main/xsd/pipeline.xsd">
     <!-- Pipeline Variables -->
     <variables>
         <variable name="JOB_NAME" description="Name of the AutoSys job to fetch JIL for"

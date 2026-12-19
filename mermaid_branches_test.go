@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/etl-madness/flow"
+	"github.com/etl-madness/flowcore"
 )
 
 func TestMermaidControlFlow(t *testing.T) {
@@ -34,7 +34,7 @@ func TestMermaidControlFlow(t *testing.T) {
 }
 
 func TestApplyVariableOverrides(t *testing.T) {
-	registry := flow.NewRegistry()
+	registry := flowcore.NewRegistry()
 	applyVariableOverrides(registry, "integer=12,boolean=true,float=1.5,text=value, malformed, ")
 	for key, want := range map[string]any{"integer": 12, "boolean": true, "float": 1.5, "text": "value"} {
 		got := registry.GetVar(key)

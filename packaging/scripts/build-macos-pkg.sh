@@ -2,7 +2,7 @@
 # Builds a macOS Installer (.pkg) package for ETL Madness Flow.
 # Installs binaries (flow, crypto_tool, db_importer), man pages, GNU Info
 # manual, XSD schemas, and license under /opt/flow, plus path_helper drop-ins
-# in /private/etc/paths.d/go-flow and /private/etc/manpaths.d/go-flow.
+# in /private/etc/paths.d/flow and /private/etc/manpaths.d/flow.
 # Supports GOARCH=arm64, GOARCH=amd64, or GOARCH=universal (via lipo).
 # Does NOT install any LaunchDaemon or LaunchAgent service.
 
@@ -46,7 +46,7 @@ esac
 WORK_DIR="${BUILD_ROOT}/macos-${PKG_ARCH}"
 PAYLOAD_DIR="${WORK_DIR}/payload"
 DOC_TMP="${WORK_DIR}/docs"
-COMPONENT_PKG="${WORK_DIR}/go-flow-component.pkg"
+COMPONENT_PKG="${WORK_DIR}/flow-component.pkg"
 DIST_XML="${WORK_DIR}/Distribution.xml"
 OUT_PKG="${DIST_DIR}/${PKG_NAME}-${FLOW_VERSION}-darwin-${PKG_ARCH}.pkg"
 
@@ -86,8 +86,8 @@ cp "${REPO_ROOT}/xsd/pipeline.xsd" "${PAYLOAD_DIR}/opt/flow/share/xsd/pipeline.x
 cp "${REPO_ROOT}/xsd/options.xsd" "${PAYLOAD_DIR}/opt/flow/share/xsd/options.xsd"
 cp "${REPO_ROOT}/LICENSE" "${PAYLOAD_DIR}/opt/flow/share/licenses/LICENSE"
 
-printf '/opt/flow/bin\n' > "${PAYLOAD_DIR}/private/etc/paths.d/go-flow"
-printf '/opt/flow/share/man\n' > "${PAYLOAD_DIR}/private/etc/manpaths.d/go-flow"
+printf '/opt/flow/bin\n' > "${PAYLOAD_DIR}/private/etc/paths.d/flow"
+printf '/opt/flow/share/man\n' > "${PAYLOAD_DIR}/private/etc/manpaths.d/flow"
 
 chmod 0644 \
     "${PAYLOAD_DIR}/opt/flow/share/man/man1/"*.1.gz \
@@ -96,8 +96,8 @@ chmod 0644 \
     "${PAYLOAD_DIR}/opt/flow/share/info/dir" \
     "${PAYLOAD_DIR}/opt/flow/share/xsd/"*.xsd \
     "${PAYLOAD_DIR}/opt/flow/share/licenses/LICENSE" \
-    "${PAYLOAD_DIR}/private/etc/paths.d/go-flow" \
-    "${PAYLOAD_DIR}/private/etc/manpaths.d/go-flow"
+    "${PAYLOAD_DIR}/private/etc/paths.d/flow" \
+    "${PAYLOAD_DIR}/private/etc/manpaths.d/flow"
 
 sed \
     -e "s/__VERSION__/${FLOW_VERSION}/g" \
@@ -107,7 +107,7 @@ sed \
 log_info "Building macOS component package..."
 pkgbuild \
     --root "$PAYLOAD_DIR" \
-    --identifier "com.etlmadness.go-flow" \
+    --identifier "com.etlmadness.flow" \
     --version "$FLOW_VERSION" \
     --install-location "/" \
     "$COMPONENT_PKG"

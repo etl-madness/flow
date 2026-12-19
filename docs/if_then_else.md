@@ -131,7 +131,7 @@ Checks if system databases exist. If true, runs Group A steps; otherwise runs Gr
 ```xml
 <pipeline description="Database verification and conditional execution"
     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-    xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
+    xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flowcore/main/xsd/pipeline.xsd">
     <variables>
         <variable name="PrimaryConn" type="string"
             value="sqlserver://PROD_SERVER:1433?database=AppDB&amp;integrated+security=true&amp;trustServerCertificate=true" />
@@ -186,7 +186,7 @@ Executes queries across two databases in `<parallel>`, uses a lightweight compar
 ```xml
 <pipeline description="Parallel timestamp check with conditional delta replication"
     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-    xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
+    xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flowcore/main/xsd/pipeline.xsd">
     <variables>
         <variable name="TABLE" type="string" value="dbo.BillingExport" />
         <variable name="SOURCE_MAX_DATE" type="string" value="" />
@@ -262,7 +262,7 @@ Calls a primary external microservice; if the HTTP response is 200, parses the p
 ```xml
 <pipeline description="HTTP API failover router"
     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-    xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
+    xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flowcore/main/xsd/pipeline.xsd">
     <databases>
         <database name="app_db" driver="sqlite" connection_string="./app_data.db" />
     </databases>
@@ -310,7 +310,7 @@ Checks whether the active deployment is running in `production` and whether `MAI
 ```xml
 <pipeline description="Gated production batch operation"
     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-    xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
+    xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flowcore/main/xsd/pipeline.xsd">
     <variables>
         <variable name="DEPLOY_ENV" type="string" value="production" />
         <variable name="MAINTENANCE_WINDOW" type="string" value="open" />
@@ -351,7 +351,7 @@ Checks if an output file exists and is populated. If not cached, downloads the d
 ```xml
 <pipeline description="Local file cache with conditional remote download"
     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-    xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
+    xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flowcore/main/xsd/pipeline.xsd">
     <variables>
         <variable name="CacheFile" type="string" value="cache/catalog.json" />
         <variable name="CacheValid" type="string" value="false" />

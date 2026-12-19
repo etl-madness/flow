@@ -1,10 +1,10 @@
 # Compilation, Git Workflow & Build Options Guide
 
-> **Complete Reference for Cloning, Building, Cross-Compiling, and Packaging the `go-flow` Ecosystem**  
+> **Complete Reference for Cloning, Building, Cross-Compiling, and Packaging the `flow` Ecosystem**  
 > **Binaries Covered:** `flow` (`flow.exe`), `crypto_tool` (`crypto_tool.exe`), `db_importer` (`db_importer.exe`)  
 > **Go Toolchain:** Go `1.26.5+` | **Pure-Go Static Compilation:** Supported (`CGO_ENABLED=0`)
 
-This guide provides step-by-step instructions for cloning the **Flow (`go-flow`)** repository with Git, managing dependencies (including co-development with the core `github.com/etl-madness/flow` library), and compiling all three ecosystem binaries across Windows, Linux, and macOS using every supported Go compiler option.
+This guide provides step-by-step instructions for cloning the **Flow (`flow`)** repository with Git, managing dependencies (including co-development with the core `github.com/etl-madness/flow` library), and compiling all three ecosystem binaries across Windows, Linux, and macOS using every supported Go compiler option.
 
 ---
 
@@ -25,11 +25,11 @@ This guide provides step-by-step instructions for cloning the **Flow (`go-flow`)
 
 ## 1. Architecture of the Build Ecosystem
 
-The `go-flow` repository contains **three executable `main` packages** and relies on **100% pure-Go database and cryptographic drivers**, allowing you to compile zero-dependency static binaries without a C compiler (`gcc`/`clang`):
+The `flow` repository contains **three executable `main` packages** and relies on **100% pure-Go database and cryptographic drivers**, allowing you to compile zero-dependency static binaries without a C compiler (`gcc`/`clang`):
 
 ```mermaid
 flowchart LR
-    subgraph Repo["Git Repository: github.com/etl-madness/go-flow"]
+    subgraph Repo["Git Repository: github.com/etl-madness/flow"]
         M1["Root Package (.)<br/>main.go, builder/, pkg/flowcrypto/"]
         M2["Crypto Utility (./crypto_tool)<br/>crypto_tool/main.go"]
         M3["SQL Importer (./db_importer)<br/>db_importer/mssql_importer.go"]
@@ -87,12 +87,12 @@ go env GOOS GOARCH CGO_ENABLED GOPROXY
 
 ```bash
 # Option A: Clone via HTTPS
-git clone https://github.com/etl-madness/go-flow.git
-cd go-flow
+git clone https://github.com/etl-madness/flow.git
+cd flow
 
 # Option B: Clone via SSH
-git clone git@github.com:etl-madness/go-flow.git
-cd go-flow
+git clone git@github.com:etl-madness/flow.git
+cd flow
 ```
 
 ### 3.2 Checkout a Specific Release Tag (Recommended for Production)
@@ -120,8 +120,8 @@ In automated CI/CD runners (GitHub Actions, GitLab CI, Azure DevOps) where full 
 
 ```bash
 # Clone only the single commit for tag v1.1.26
-git clone --depth 1 --branch v1.1.26 https://github.com/etl-madness/go-flow.git
-cd go-flow
+git clone --depth 1 --branch v1.1.26 https://github.com/etl-madness/flow.git
+cd flow
 ```
 
 ### 3.4 Updating an Existing Local Clone
@@ -137,15 +137,15 @@ go mod download
 go mod verify
 ```
 
-### 3.5 Co-Developing `go-flow` and `flow` Locally (Go Workspaces)
+### 3.5 Co-Developing `flow` and `flow` Locally (Go Workspaces)
 
-If you are modifying both `github.com/etl-madness/go-flow` (CLI & Visual Builder) and `github.com/etl-madness/flow` (Core Execution Engine) side-by-side:
+If you are modifying both `github.com/etl-madness/flow` (CLI & Visual Builder) and `github.com/etl-madness/flow` (Core Execution Engine) side-by-side:
 
 ```bash
 # 1. Clone both repositories into the same parent directory (e.g., repos/etl-madness/)
 cd ..
 git clone https://github.com/etl-madness/flow.git
-cd go-flow
+cd flow
 
 # Option A: Use Go Workspace mode (Recommended — does not dirty go.mod)
 go work init . ../flow
@@ -198,7 +198,7 @@ Below is the comprehensive matrix of Go compiler, linker, and environment option
 
 ### Summary Matrix of Build Options
 
-| Option / Env Var | Category | Effect on `go-flow` Binaries | Recommended For |
+| Option / Env Var | Category | Effect on `flow` Binaries | Recommended For |
 | :--- | :--- | :--- | :--- |
 | **`-o <path>`** | Output | Sets output executable path and filename (`flow.exe`, `bin/flow`). | All builds |
 | **`CGO_ENABLED=0`** | Linker / Portability | Disables `cgo`, producing a **100% static binary** with zero libc/C dependencies. | Production, Docker `scratch` / `distroless` / Alpine |
@@ -250,8 +250,8 @@ go version -m flow.exe
 *Sample `go version -m` output:*
 ```text
 flow.exe: go1.26.5
-        path    github.com/etl-madness/go-flow
-        mod     github.com/etl-madness/go-flow  (devel)
+        path    github.com/etl-madness/flow
+        mod     github.com/etl-madness/flow  (devel)
         dep     github.com/etl-madness/flow     v1.3.4
         build   -buildmode=exe
         build   -compiler=gc
@@ -318,7 +318,7 @@ go build -x -work -o flow.exe .
 
 ## 6. Cross-Compilation Guide (Windows, Linux, macOS, ARM64)
 
-Because `go-flow` uses pure-Go drivers (`modernc.org/sqlite`, `go-mssqldb`, `lib/pq`, `go-sql-driver/mysql`, `go-ora/v2`, `bbolt`, `badger`), you can cross-compile for **any operating system and CPU architecture from a single workstation** by setting `GOOS`, `GOARCH`, and `CGO_ENABLED=0`.
+Because `flow` uses pure-Go drivers (`modernc.org/sqlite`, `go-mssqldb`, `lib/pq`, `go-sql-driver/mysql`, `go-ora/v2`, `bbolt`, `badger`), you can cross-compile for **any operating system and CPU architecture from a single workstation** by setting `GOOS`, `GOARCH`, and `CGO_ENABLED=0`.
 
 ### 6.1 Cross-Compiling from Windows (PowerShell)
 
@@ -409,14 +409,14 @@ For enterprise environments where build servers have no outbound internet access
 
 ```bash
 # Step 1 (On a connected machine): Vendor all module dependencies into ./vendor
-git clone https://github.com/etl-madness/go-flow.git
-cd go-flow
+git clone https://github.com/etl-madness/flow.git
+cd flow
 go mod tidy
 go mod verify
 go mod vendor
 
 # Optional: Commit or archive the repository including ./vendor
-tar -czf go-flow-vendored.tar.gz .
+tar -czf flow-vendored.tar.gz .
 
 # Step 2 (On the air-gapped build server): Compile strictly from ./vendor
 CGO_ENABLED=0 GOPROXY=off go build -mod=vendor -trimpath -ldflags="-s -w" -o flow.exe .

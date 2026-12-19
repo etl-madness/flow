@@ -1,7 +1,7 @@
 <pipeline
     description="Example pipeline demonstrating if-then-else branching and conditional group execution"
     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-    xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
+    xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flowcore/main/xsd/pipeline.xsd">
     <variables>
         <variable name="PrimaryDBConnStr" description="Connection string for the primary database"
             type="string"

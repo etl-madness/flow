@@ -4,22 +4,22 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/etl-madness/flow"
+	"github.com/etl-madness/flowcore"
 )
 
 func TestNodeIdentityAndRegistrationV148Nodes(t *testing.T) {
 	sink := NewDatabaseSink(nil, "sqlite")
-	nodes := []flow.PipelineNode{
+	nodes := []flowcore.PipelineNode{
 		{
-			Kind: flow.NodeLock,
-			Lock: &flow.LockElement{
+			Kind: flowcore.NodeLock,
+			Lock: &flowcore.LockElement{
 				ID:     "etl_lock",
 				DBName: "lock_db",
 				Key:    "orders:daily",
-				Children: []flow.PipelineNode{
+				Children: []flowcore.PipelineNode{
 					{
-						Kind: flow.NodeHDFS,
-						HDFS: &flow.HDFSElement{
+						Kind: flowcore.NodeHDFS,
+						HDFS: &flowcore.HDFSElement{
 							ID:         "upload_stage",
 							DBName:     "hdfs_web",
 							Op:         "put",
@@ -30,8 +30,8 @@ func TestNodeIdentityAndRegistrationV148Nodes(t *testing.T) {
 			},
 		},
 		{
-			Kind: flow.NodeHadoopJob,
-			HadoopJob: &flow.HadoopJobElement{
+			Kind: flowcore.NodeHadoopJob,
+			HadoopJob: &flowcore.HadoopJobElement{
 				ID:     "spark_agg",
 				Engine: "livy",
 				URL:    "http://livy.internal:8998",
@@ -50,13 +50,13 @@ func TestNodeIdentityAndRegistrationV148Nodes(t *testing.T) {
 		t.Fatalf("hadoop_job identity = (%q, %q), want (hadoop_job, spark_agg)", kind, id)
 	}
 	// Nil payload fallbacks
-	if kind, _ := nodeIdentityFromAST(flow.PipelineNode{Kind: flow.NodeLock}); kind != "lock" {
+	if kind, _ := nodeIdentityFromAST(flowcore.PipelineNode{Kind: flowcore.NodeLock}); kind != "lock" {
 		t.Fatalf("nil lock kind = %q", kind)
 	}
-	if kind, _ := nodeIdentityFromAST(flow.PipelineNode{Kind: flow.NodeHDFS}); kind != "hdfs" {
+	if kind, _ := nodeIdentityFromAST(flowcore.PipelineNode{Kind: flowcore.NodeHDFS}); kind != "hdfs" {
 		t.Fatalf("nil hdfs kind = %q", kind)
 	}
-	if kind, _ := nodeIdentityFromAST(flow.PipelineNode{Kind: flow.NodeHadoopJob}); kind != "hadoop_job" {
+	if kind, _ := nodeIdentityFromAST(flowcore.PipelineNode{Kind: flowcore.NodeHadoopJob}); kind != "hadoop_job" {
 		t.Fatalf("nil hadoop_job kind = %q", kind)
 	}
 

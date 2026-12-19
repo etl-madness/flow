@@ -6,25 +6,25 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/etl-madness/flow"
+	"github.com/etl-madness/flowcore"
 )
 
 func TestNodeIdentityForKinds(t *testing.T) {
 	for _, tc := range []struct {
-		kind flow.NodeKind
+		kind flowcore.NodeKind
 		want string
 	}{
-		{flow.NodeKV, "kv"}, {flow.NodeKVBulk, "kv_bulk"}, {flow.NodeAssert, "assert"},
-		{flow.NodeSQL, "sql"}, {flow.NodeSQLBulk, "sql_bulk"}, {flow.NodeScript, "script"},
-		{flow.NodeHTTPClient, "http_client"}, {flow.NodeTemplate, "template"}, {flow.NodeHtmlTemplate, "template_html"},
-		{flow.NodeFileSave, "file_save"}, {flow.NodeFileRead, "file_read"}, {flow.NodeExcelRead, "excel_read"},
-		{flow.NodeExcelWrite, "excel_write"}, {flow.NodeXMLXPath, "xml_xpath"}, {flow.NodeJSONPath, "json_path"},
-		{flow.NodeYAMLPath, "yaml_path"}, {flow.NodeGroup, "group"}, {flow.NodeParallel, "parallel"},
-		{flow.NodeIf, "if"}, {flow.NodeForEach, "foreach"}, {flow.NodeWhile, "while"},
-		{flow.NodeKafka, "kafka"},
+		{flowcore.NodeKV, "kv"}, {flowcore.NodeKVBulk, "kv_bulk"}, {flowcore.NodeAssert, "assert"},
+		{flowcore.NodeSQL, "sql"}, {flowcore.NodeSQLBulk, "sql_bulk"}, {flowcore.NodeScript, "script"},
+		{flowcore.NodeHTTPClient, "http_client"}, {flowcore.NodeTemplate, "template"}, {flowcore.NodeHtmlTemplate, "template_html"},
+		{flowcore.NodeFileSave, "file_save"}, {flowcore.NodeFileRead, "file_read"}, {flowcore.NodeExcelRead, "excel_read"},
+		{flowcore.NodeExcelWrite, "excel_write"}, {flowcore.NodeXMLXPath, "xml_xpath"}, {flowcore.NodeJSONPath, "json_path"},
+		{flowcore.NodeYAMLPath, "yaml_path"}, {flowcore.NodeGroup, "group"}, {flowcore.NodeParallel, "parallel"},
+		{flowcore.NodeIf, "if"}, {flowcore.NodeForEach, "foreach"}, {flowcore.NodeWhile, "while"},
+		{flowcore.NodeKafka, "kafka"},
 	} {
 		t.Run(tc.want, func(t *testing.T) {
-			got, id := nodeIdentityFromAST(flow.PipelineNode{Kind: tc.kind})
+			got, id := nodeIdentityFromAST(flowcore.PipelineNode{Kind: tc.kind})
 			if got != tc.want || id != "" {
 				t.Fatalf("identity = %q, %q, want %q and empty id", got, id, tc.want)
 			}
@@ -52,7 +52,7 @@ func TestSessionIdentityDriverErrors(t *testing.T) {
 }
 
 func TestResolveConnectionStringOverrides(t *testing.T) {
-	variables := []flow.VariableConfig{{Name: "server", Value: "host"}, {Name: "dsn", Value: "{{server}}/database"}}
+	variables := []flowcore.VariableConfig{{Name: "server", Value: "host"}, {Name: "dsn", Value: "{{server}}/database"}}
 	got := resolveConnectionString("{{dsn}}/{{missing}}", variables, "server=override,invalid")
 	if got != "override/database/{{missing}}" {
 		t.Fatalf("resolved = %q", got)

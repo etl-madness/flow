@@ -1,7 +1,7 @@
 <pipeline
     description="Example pipeline demonstrating true/false conditional logic with a foreach loop"
     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-    xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
+    xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flowcore/main/xsd/pipeline.xsd">
     <variables>
         <variable name="PrimaryDBConnStr"
             description="Connection string for the primary SQL Server database" type="string"
@@ -46,7 +46,8 @@
                     ]]>
                 </sql>
 
-                <foreach id="RegionLoop" language="sql" db="primary_db" input_variable="GetActiveRegionsQuery"
+                <foreach id="RegionLoop" language="sql" db="primary_db"
+                    input_variable="GetActiveRegionsQuery"
                     description="Iterate over each active region returned by GetActiveRegionsQuery">
                     <group id="ProcessRegionGroup"
                         description="Group of tasks processing each active region in the iteration">

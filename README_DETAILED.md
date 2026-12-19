@@ -1,4 +1,4 @@
-# SSIS-like XML Script Execution Engine (go-flow)
+# SSIS-like XML Script Execution Engine (flow)
 
 An enterprise-grade, XML-driven multi-database pipeline executor and ETL engine written in Go. This tool enables developers to define complex, high-performance data processing pipelines that seamlessly combine interpreted Go scripts (executed in-memory via Yaegi) and SQL queries across multiple heterogeneous database engines.
 
@@ -8,7 +8,7 @@ With built-in support for environment-specific configuration overrides, strongly
 ---
 ## Comparison with SQL Server Integration Services (SSIS)
 
-| Feature / Capability | Go XML Pipeline Engine (`go-flow`) | SQL Server Integration Services (SSIS) |
+| Feature / Capability | Go XML Pipeline Engine (`flow`) | SQL Server Integration Services (SSIS) |
 | :--- | :--- | :--- |
 | **Architecture & Footprint** | Lightweight, cross-platform compiled Go CLI binary. Zero server installation overhead. | Heavy, server-based ETL runtime (tied to Windows/SQL Server ecosystem and SSIS Catalog). |
 | **Interface / Authoring** | Code-first declarative XML configuration (`scripts.xml`) validated against XSD schemas. | Visual GUI drag-and-drop interface via Visual Studio / SSDT. |
@@ -16,7 +16,7 @@ With built-in support for environment-specific configuration overrides, strongly
 | **Database Drivers & Cross-DB ETL** | Native pure Go drivers for MSSQL, PostgreSQL, MySQL, SQLite, Oracle, and Key-Value stores built-in. Direct cross-DB streaming. | Uses OLE DB, ADO.NET, and ODBC driver managers. Cross-DB setup requires explicit connection manager setups. |
 | **Control Flow: Looping** | Supported via `<foreach>` (SQL dataset iteration) and `<while>` (condition-based loops with `max_iterations` caps). | Supported via *Foreach Loop Containers* (files, objects) and *For Loop Containers*. |
 | **Control Flow: Logic & Branching** | `<if>` / `<then>` / `<else>` blocks and `<group>` blocks with variable condition evaluation. | Precedence Constraints (Success, Failure, Completion) with optional SSIS Expressions. |
-| **Control Flow: Parallelism** | `<parallel max_threads="N">` concurrency control with thread-pool workers. | Engine-level parallel execution of disconnected tasks or `EngineThreads` settings in Data Flow. |
+| **Control Flow: Parallelism** | `<parallel max_threads="N">` concurrency control with thread-pool workers. | Engine-level parallel execution of disconnected tasks or `EngineThreads` settings in Data flowcore. |
 | **Custom Code Execution** | Pure Go embedded scripting via **Yaegi** interpreter with full host variable/DB connection exposure. | *Script Task* and *Script Component* using C# or VB.NET. |
 | **In-Memory Streaming ETL** | Direct stream ETL (`target_db` / `target_table`) with automatic driver-aware batch parameterization (`@p1`, `$1`, `?`, `:1`). | Pipeline buffer transformation engine (*Data Flow Tasks*) using memory buffers. |
 | **In-Memory MSSQL Bulk Copy** | Direct stream ETL (`target_db` / `target_table`) with customizable options such as `batch_size="25000" tablock="true" check_constraints="true" fire_triggers="false" keep_nulls="true"`. | *Bulk Insert Task* or *Data Flow Task* with `OLE DB Destination` using `Table or View - Fast Load`. |
@@ -148,7 +148,7 @@ go build -ldflags="-s -w" -trimpath -o flow.exe .
 
 ```xml
 <pipeline xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
+          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flowcore/main/xsd/pipeline.xsd">
 
     <!-- Your pipeline configuration goes here -->
 </pipeline>
@@ -158,7 +158,7 @@ go build -ldflags="-s -w" -trimpath -o flow.exe .
 
 ```xml
 <flow_cli_options xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/go-flow/main/xsd/options.xsd">
+          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/options.xsd">
 
     <!-- Your options configuration goes here -->
 </flow_cli_options>
@@ -231,7 +231,7 @@ You can then replace `go run main.go` with `./flow.exe` in the examples below.
 
 ## Generating Pipeline Documentation (XSLT)
 
-`go-flow` includes built-in XSLT transformation capabilities that automatically convert XML pipeline files into clean, comprehensive technical documentation complete with interactive execution flowcharts.
+`flow` includes built-in XSLT transformation capabilities that automatically convert XML pipeline files into clean, comprehensive technical documentation complete with interactive execution flowcharts.
 
 ### Supported Output Formats
 
@@ -533,7 +533,7 @@ Implements concurrent task processing with thread-pool size constraints.
 ### 5. MSSQL Bulk Copy (`mssql_trunc_copy_table.xml`)
 
 In comparison to an SSIS package executing the same truncate and dataflow, the SSIS package with equivalent functionality processed truncate and bulk copy of 12151 rows in 00:00:04.500.
-The example script below run via `go-flow` executed in 821.5704ms. Your mileage will vary based on network latency, database engine, and hardware.
+The example script below run via `flow` executed in 821.5704ms. Your mileage will vary based on network latency, database engine, and hardware.
 
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>

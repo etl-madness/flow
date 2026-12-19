@@ -57,9 +57,9 @@ Follow these 7 steps to add a documentation modal or tooltip to any node (e.g., 
 
 ### Step 1: Define Field Tooltips in `builder/catalog.go`
 
-In [`builder/catalog.go`](file:///c:/Users/U00001/source/repos/etl-madness/go-flow/builder/catalog.go), every node is represented by a `ComponentMeta` struct, and every attribute is a `ComponentField`.
+In [`builder/catalog.go`](file:///c:/Users/U00001/source/repos/etl-madness/flow/builder/catalog.go), every node is represented by a `ComponentMeta` struct, and every attribute is a `ComponentField`.
 
-1. Open [`builder/catalog.go`](file:///c:/Users/U00001/source/repos/etl-madness/go-flow/builder/catalog.go).
+1. Open [`builder/catalog.go`](file:///c:/Users/U00001/source/repos/etl-madness/flow/builder/catalog.go).
 2. Locate your component (e.g. `http`, `sql`, `template`, `assert`).
 3. Set the `Description` attribute on each field. This string is automatically rendered as helper text under the input field and used in hover tooltips:
 
@@ -95,12 +95,12 @@ In [`builder/catalog.go`](file:///c:/Users/U00001/source/repos/etl-madness/go-fl
 
 ### Step 2: Prepare the Markdown Documentation Resource
 
-1. Place or edit your canonical markdown file under `docs/` (for example, [`docs/http_client.md`](file:///c:/Users/U00001/source/repos/etl-madness/go-flow/docs/http_client.md) or [`docs/templates.md`](file:///c:/Users/U00001/source/repos/etl-madness/go-flow/docs/templates.md)).
+1. Place or edit your canonical markdown file under `docs/` (for example, [`docs/http_client.md`](file:///c:/Users/U00001/source/repos/etl-madness/flow/docs/http_client.md) or [`docs/templates.md`](file:///c:/Users/U00001/source/repos/etl-madness/flow/docs/templates.md)).
 2. Make a copy under `builder/tmpl/` for standalone compilation:
    ```powershell
    Copy-Item docs/http_client.md builder/tmpl/docs_http_client.md
    ```
-3. Update the `//go:embed` directive in [`builder/templates.go`](file:///c:/Users/U00001/source/repos/etl-madness/go-flow/builder/templates.go) to include the new file:
+3. Update the `//go:embed` directive in [`builder/templates.go`](file:///c:/Users/U00001/source/repos/etl-madness/flow/builder/templates.go) to include the new file:
 
 ```go
 // In builder/templates.go:
@@ -112,7 +112,7 @@ var templateFS embed.FS
 
 ### Step 3: Add the Backend HTTP Endpoint in `builder/server.go`
 
-In [`builder/server.go`](file:///c:/Users/U00001/source/repos/etl-madness/go-flow/builder/server.go), implement an API handler that returns the documentation JSON. Always use the **dual-source strategy** (check disk first for live development changes, fall back to embedded filesystem for standalone binaries):
+In [`builder/server.go`](file:///c:/Users/U00001/source/repos/etl-madness/flow/builder/server.go), implement an API handler that returns the documentation JSON. Always use the **dual-source strategy** (check disk first for live development changes, fall back to embedded filesystem for standalone binaries):
 
 ```go
 // handleHttpClientDoc serves the HTTP Client documentation markdown.
@@ -173,7 +173,7 @@ s.mux.Handle("/api/docs/http-client", s.requireAuth(http.HandlerFunc(s.handleHtt
 
 ### Step 4: Wire Trigger Links & Dynamic Header Guide in `builder/tmpl/index.html`
 
-When a user adds or edits a node, [`renderModalFields`](file:///c:/Users/U00001/source/repos/etl-madness/go-flow/builder/tmpl/index.html) and modal openers dynamically construct the form inputs and configure header buttons.
+When a user adds or edits a node, [`renderModalFields`](file:///c:/Users/U00001/source/repos/etl-madness/flow/builder/tmpl/index.html) and modal openers dynamically construct the form inputs and configure header buttons.
 
 #### 4.1 Modal Header Guide Button (`#node-modal-guide-btn`)
 
@@ -247,7 +247,7 @@ And optionally add inline helper footers below inputs:
 
 ### Step 5: Add Guide Buttons to Canvas & Node Cards
 
-1. **Canvas Section Headers** ([`builder/tmpl/partials/canvas_nodes.html`](file:///c:/Users/U00001/source/repos/etl-madness/go-flow/builder/tmpl/partials/canvas_nodes.html)):
+1. **Canvas Section Headers** ([`builder/tmpl/partials/canvas_nodes.html`](file:///c:/Users/U00001/source/repos/etl-madness/flow/builder/tmpl/partials/canvas_nodes.html)):
    ```html
    <div class="flex items-center space-x-1.5">
        <button type="button" onclick="openDbDocsModal()" class="px-2 py-0.5 text-[11px] font-medium bg-slate-800 hover:bg-slate-700 text-cyan-400 hover:text-cyan-300 border border-slate-700 rounded transition flex items-center space-x-1 cursor-pointer" title="View documentation and connection string examples for all supported databases">
@@ -259,7 +259,7 @@ And optionally add inline helper footers below inputs:
    </div>
    ```
 
-2. **Canvas Node Cards** ([`builder/tmpl/partials/node_card.html`](file:///c:/Users/U00001/source/repos/etl-madness/go-flow/builder/tmpl/partials/node_card.html)):
+2. **Canvas Node Cards** ([`builder/tmpl/partials/node_card.html`](file:///c:/Users/U00001/source/repos/etl-madness/flow/builder/tmpl/partials/node_card.html)):
    In leaf node headers, expose a direct documentation shortcut button:
    ```html
    {{if eq .NodeType "http_client"}}
@@ -275,7 +275,7 @@ And optionally add inline helper footers below inputs:
 
 #### Modal HTML Container Pattern
 
-Add the modal structure right before `<!-- EVENT DETAIL MODAL -->` in [`builder/tmpl/index.html`](file:///c:/Users/U00001/source/repos/etl-madness/go-flow/builder/tmpl/index.html):
+Add the modal structure right before `<!-- EVENT DETAIL MODAL -->` in [`builder/tmpl/index.html`](file:///c:/Users/U00001/source/repos/etl-madness/flow/builder/tmpl/index.html):
 
 ```html
 <!-- HTTP CLIENT DOCS MODAL -->
@@ -408,7 +408,7 @@ function jumpToHttpSection(sec) {
 
 #### The Escape Key Priority Rule
 
-In [`builder/tmpl/index.html`](file:///c:/Users/U00001/source/repos/etl-madness/go-flow/builder/tmpl/index.html), ensure that pressing `Escape` closes the documentation modal **without** closing the parent node modal underneath:
+In [`builder/tmpl/index.html`](file:///c:/Users/U00001/source/repos/etl-madness/flow/builder/tmpl/index.html), ensure that pressing `Escape` closes the documentation modal **without** closing the parent node modal underneath:
 
 ```javascript
 document.addEventListener('keydown', (e) => {
@@ -436,7 +436,7 @@ document.addEventListener('keydown', (e) => {
 ### Step 7: Synchronizing `builder/html_content.go`
 
 > [!CAUTION]
-> **Zero Inconsistency Rule**: [`builder/html_content.go`](file:///c:/Users/U00001/source/repos/etl-madness/go-flow/builder/html_content.go) contains `const IndexHTML = ` + "`<index.html>`". It must remain identical to [`builder/tmpl/index.html`](file:///c:/Users/U00001/source/repos/etl-madness/go-flow/builder/tmpl/index.html) so that the standalone binary works without disk files.
+> **Zero Inconsistency Rule**: [`builder/html_content.go`](file:///c:/Users/U00001/source/repos/etl-madness/flow/builder/html_content.go) contains `const IndexHTML = ` + "`<index.html>`". It must remain identical to [`builder/tmpl/index.html`](file:///c:/Users/U00001/source/repos/etl-madness/flow/builder/tmpl/index.html) so that the standalone binary works without disk files.
 
 #### Two Critical Pitfalls to Avoid:
 
@@ -526,7 +526,7 @@ function useSnippetInInput(codeId) {
 
 ## 4. Writing Automated Verification Tests
 
-Add automated tests in [`builder/builder_test.go`](file:///c:/Users/U00001/source/repos/etl-madness/go-flow/builder/builder_test.go) to guarantee that:
+Add automated tests in [`builder/builder_test.go`](file:///c:/Users/U00001/source/repos/etl-madness/flow/builder/builder_test.go) to guarantee that:
 1. Unauthorized requests to the API are rejected (`401 Unauthorized`).
 2. Authorized requests return the JSON content with expected keywords.
 3. Both `builder/tmpl/index.html` and `builder/html_content.go` contain the required modal DOM elements and triggers.
@@ -605,16 +605,16 @@ func TestHttpClientDocUI(t *testing.T) {
 
 When adding a tooltip or documentation modal to any other node, check off each step:
 
-- [ ] **Catalog Metadata** updated in [`builder/catalog.go`](file:///c:/Users/U00001/source/repos/etl-madness/go-flow/builder/catalog.go) (`Description` on fields for hover tooltips).
+- [ ] **Catalog Metadata** updated in [`builder/catalog.go`](file:///c:/Users/U00001/source/repos/etl-madness/flow/builder/catalog.go) (`Description` on fields for hover tooltips).
 - [ ] **Markdown File** created under `docs/` and copied to `builder/tmpl/docs_<name>.md`.
-- [ ] **Embed Directive** updated in [`builder/templates.go`](file:///c:/Users/U00001/source/repos/etl-madness/go-flow/builder/templates.go).
-- [ ] **HTTP Handler** implemented and registered in [`builder/server.go`](file:///c:/Users/U00001/source/repos/etl-madness/go-flow/builder/server.go) under `/api/docs/<topic>`.
-- [ ] **Trigger Buttons** wired in [`renderModalFields`](file:///c:/Users/U00001/source/repos/etl-madness/go-flow/builder/tmpl/index.html) and/or [`canvas_nodes.html`](file:///c:/Users/U00001/source/repos/etl-madness/go-flow/builder/tmpl/partials/canvas_nodes.html).
-- [ ] **Modal HTML & JS** defined in [`builder/tmpl/index.html`](file:///c:/Users/U00001/source/repos/etl-madness/go-flow/builder/tmpl/index.html).
+- [ ] **Embed Directive** updated in [`builder/templates.go`](file:///c:/Users/U00001/source/repos/etl-madness/flow/builder/templates.go).
+- [ ] **HTTP Handler** implemented and registered in [`builder/server.go`](file:///c:/Users/U00001/source/repos/etl-madness/flow/builder/server.go) under `/api/docs/<topic>`.
+- [ ] **Trigger Buttons** wired in [`renderModalFields`](file:///c:/Users/U00001/source/repos/etl-madness/flow/builder/tmpl/index.html) and/or [`canvas_nodes.html`](file:///c:/Users/U00001/source/repos/etl-madness/flow/builder/tmpl/partials/canvas_nodes.html).
+- [ ] **Modal HTML & JS** defined in [`builder/tmpl/index.html`](file:///c:/Users/U00001/source/repos/etl-madness/flow/builder/tmpl/index.html).
 - [ ] **Escape Key Listener** updated so `Escape` dismisses the documentation modal first.
 - [ ] **No Raw Backticks** (`\x60`) and **No Unescaped `{{...}}`** (`&#123;&#123;...&#125;&#125;`) in `tmpl/index.html`.
-- [ ] **Synchronized** [`builder/html_content.go`](file:///c:/Users/U00001/source/repos/etl-madness/go-flow/builder/html_content.go) with `builder/tmpl/index.html`.
-- [ ] **Unit Tests** added in [`builder/builder_test.go`](file:///c:/Users/U00001/source/repos/etl-madness/go-flow/builder/builder_test.go) and passing:
+- [ ] **Synchronized** [`builder/html_content.go`](file:///c:/Users/U00001/source/repos/etl-madness/flow/builder/html_content.go) with `builder/tmpl/index.html`.
+- [ ] **Unit Tests** added in [`builder/builder_test.go`](file:///c:/Users/U00001/source/repos/etl-madness/flow/builder/builder_test.go) and passing:
   ```powershell
   go test -v -run "TestHttpClientDoc" ./builder/...
   go test ./builder/...

@@ -1,6 +1,6 @@
 <pipeline description="Example pipeline demonstrating a while loop to poll MSSQL job status"
     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-    xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
+    xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flowcore/main/xsd/pipeline.xsd">
     <variables>
         <variable name="JobStatus" description="Current status of the MSSQL job" type="string"
             value="RUNNING" />

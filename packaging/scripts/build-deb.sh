@@ -1,7 +1,7 @@
 #!/bin/sh
 # Builds a Debian/Ubuntu .deb package for ETL Madness Flow.
 # Installs binaries (flow, crypto_tool, db_importer), man pages, GNU Info
-# manual, XSD schemas, and license under /opt/flow, plus /etc/profile.d/go-flow.sh.
+# manual, XSD schemas, and license under /opt/flow, plus /etc/profile.d/flow.sh.
 # Does NOT overwrite /usr/bin or /usr/local/bin and installs NO service.
 
 set -eu
@@ -51,7 +51,7 @@ cp "${REPO_ROOT}/xsd/pipeline.xsd" "${STAGE_DIR}/opt/flow/share/xsd/pipeline.xsd
 cp "${REPO_ROOT}/xsd/options.xsd" "${STAGE_DIR}/opt/flow/share/xsd/options.xsd"
 cp "${REPO_ROOT}/LICENSE" "${STAGE_DIR}/opt/flow/share/licenses/LICENSE"
 cp "${REPO_ROOT}/LICENSE" "${STAGE_DIR}/usr/share/doc/${PKG_NAME}/copyright"
-cp "${PACKAGING_DIR}/etc/profile.d/go-flow.sh" "${STAGE_DIR}/etc/profile.d/go-flow.sh"
+cp "${PACKAGING_DIR}/etc/profile.d/flow.sh" "${STAGE_DIR}/etc/profile.d/flow.sh"
 
 chmod 0644 \
     "${STAGE_DIR}/opt/flow/share/man/man1/"*.1.gz \
@@ -61,7 +61,7 @@ chmod 0644 \
     "${STAGE_DIR}/opt/flow/share/xsd/"*.xsd \
     "${STAGE_DIR}/opt/flow/share/licenses/LICENSE" \
     "${STAGE_DIR}/usr/share/doc/${PKG_NAME}/copyright" \
-    "${STAGE_DIR}/etc/profile.d/go-flow.sh"
+    "${STAGE_DIR}/etc/profile.d/flow.sh"
 
 INSTALLED_SIZE=$(du -sk "${STAGE_DIR}/opt" "${STAGE_DIR}/usr" "${STAGE_DIR}/etc" | awk '{s+=$1} END {print s}')
 
@@ -84,7 +84,7 @@ Description: ETL Madness Flow pipeline engine, crypto_tool, and db_importer (/op
 EOF
 
 cat > "${STAGE_DIR}/DEBIAN/conffiles" <<'EOF'
-/etc/profile.d/go-flow.sh
+/etc/profile.d/flow.sh
 EOF
 
 chmod 0644 "${STAGE_DIR}/DEBIAN/control" "${STAGE_DIR}/DEBIAN/conffiles"

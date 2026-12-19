@@ -32,7 +32,7 @@ For embedded stores like `bbolt`, pass the target file path in `connection_strin
 
 ```xml
 <pipeline xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
+          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flowcore/main/xsd/pipeline.xsd">
 
 <databases>
     <database 
@@ -45,7 +45,7 @@ For embedded stores like `bbolt`, pass the target file path in `connection_strin
 ### Server-Based Key-Value Database (Redis)
 ```xml
 <pipeline xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
+          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flowcore/main/xsd/pipeline.xsd">
 <databases>
     <database 
         name="redis_store" 
@@ -97,7 +97,7 @@ Streams data sets directly between relational SQL queries and Key-Value buckets.
 ```xml
 <pipeline description="Embedded KV Operations Example"
           xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
+          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flowcore/main/xsd/pipeline.xsd">
     <variables>
         <variable name="CACHE_FILE" type="string" value="./data/pipeline.db" />
         <variable name="USER_ID" type="string" value="usr_9901" />
@@ -135,7 +135,7 @@ Streams data sets directly between relational SQL queries and Key-Value buckets.
 You can supply key-value commands using inline text body instead of XML attributes:
 ```xml
 <pipeline xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
+          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flowcore/main/xsd/pipeline.xsd">
     <flow>
     <!-- Inline PUT command -->
     <kv id="inline_write" db="embedded_store" bucket="config">
@@ -154,7 +154,7 @@ You can supply key-value commands using inline text body instead of XML attribut
 
 ```xml
 <pipeline xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
+          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flowcore/main/xsd/pipeline.xsd">
     <flow>
         <!-- Scan all keys starting with 'usr_' in the 'accounts' bucket -->
         <kv id="scan_users" 
@@ -173,7 +173,7 @@ Stream 100,000+ user records directly from PostgreSQL into a local bbolt embedde
 ```xml
 <pipeline description="PostgreSQL to bbolt Streaming ETL"
           xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
+          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flowcore/main/xsd/pipeline.xsd">
     <databases>
         <database name="postgres_db" driver="postgres" connection_string="postgres://user:pass@localhost:5432/app?sslmode=disable" />
         <database name="cache_db" driver="bbolt" connection_string="./cache/lookup.db" />

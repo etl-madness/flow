@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/etl-madness/flow"
+	"github.com/etl-madness/flowcore"
 )
 
 func TestV150ExamplesParseAndAvoidLegacyVariableAttrs(t *testing.T) {
@@ -57,8 +57,8 @@ func TestV150ExamplesParseAndAvoidLegacyVariableAttrs(t *testing.T) {
 			}
 
 			checked++
-			if _, err := flow.ParseXMLConfig(raw); err != nil {
-				t.Errorf("%s failed flow.ParseXMLConfig: %v", f, err)
+			if _, err := flowcore.ParseXMLConfig(raw); err != nil {
+				t.Errorf("%s failed flowcore.ParseXMLConfig: %v", f, err)
 			}
 
 			// Walk all XML elements to ensure no legacy variable attributes remain on execution nodes
@@ -151,15 +151,15 @@ func TestV150XSDValidationAndLegacyRejection(t *testing.T) {
 	if err := os.WriteFile(validPath, []byte(validV150XML), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if err := flow.ValidateXSD(validPath, absXSD); err != nil {
+	if err := flowcore.ValidateXSD(validPath, absXSD); err != nil {
 		t.Fatalf("expected canonical v1.5.0 pipeline to pass XSD validation, got: %v", err)
 	}
 
-	cfg, err := flow.ParseXMLConfig([]byte(validV150XML))
+	cfg, err := flowcore.ParseXMLConfig([]byte(validV150XML))
 	if err != nil {
 		t.Fatalf("ParseXMLConfig failed: %v", err)
 	}
-	if err := flow.ValidateAST(cfg.PreflightNodes, cfg.FlowNodes, cfg.Databases); err != nil {
+	if err := flowcore.ValidateAST(cfg.PreflightNodes, cfg.FlowNodes, cfg.Databases); err != nil {
 		t.Fatalf("ValidateAST failed: %v", err)
 	}
 
@@ -173,7 +173,7 @@ func TestV150XSDValidationAndLegacyRejection(t *testing.T) {
 	if err := os.WriteFile(legacyPath, []byte(legacyXML), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if err := flow.ValidateXSD(legacyPath, absXSD); err == nil {
+	if err := flowcore.ValidateXSD(legacyPath, absXSD); err == nil {
 		t.Fatal("expected legacy output_var attribute to be rejected by v1.5.0 pipeline.xsd")
 	}
 }
@@ -212,16 +212,16 @@ func TestOptionsXSD_AcceptsHttpAndHttpsXsiAndSchemaLocation(t *testing.T) {
 	}
 	dir := t.TempDir()
 	for i, xmlDoc := range []string{
-		`<flow_cli_options xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://raw.githubusercontent.com/etl-madness/go-flow/main/xsd/options.xsd"><options><format>stream</format></options></flow_cli_options>`,
-		`<flow_cli_options xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/go-flow/main/xsd/options.xsd"><options><format>stream</format></options></flow_cli_options>`,
-		`<flow_cli_options xmlns:xsi="https://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://raw.githubusercontent.com/etl-madness/go-flow/main/xsd/options.xsd"><options><format>stream</format></options></flow_cli_options>`,
-		`<flow_cli_options xmlns:xsi="https://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/go-flow/main/xsd/options.xsd"><options><format>stream</format></options></flow_cli_options>`,
+		`<flow_cli_options xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://raw.githubusercontent.com/etl-madness/flow/main/xsd/options.xsd"><options><format>stream</format></options></flow_cli_options>`,
+		`<flow_cli_options xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/options.xsd"><options><format>stream</format></options></flow_cli_options>`,
+		`<flow_cli_options xmlns:xsi="https://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://raw.githubusercontent.com/etl-madness/flow/main/xsd/options.xsd"><options><format>stream</format></options></flow_cli_options>`,
+		`<flow_cli_options xmlns:xsi="https://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/options.xsd"><options><format>stream</format></options></flow_cli_options>`,
 	} {
 		p := filepath.Join(dir, filepath.Base(t.Name())+string(rune('a'+i))+".xml")
 		if err := os.WriteFile(p, []byte(xmlDoc), 0600); err != nil {
 			t.Fatal(err)
 		}
-		if err := flow.ValidateXSD(p, absXSD); err != nil {
+		if err := flowcore.ValidateXSD(p, absXSD); err != nil {
 			t.Fatalf("variant %d failed options.xsd validation: %v", i, err)
 		}
 	}
@@ -230,7 +230,7 @@ func TestOptionsXSD_AcceptsHttpAndHttpsXsiAndSchemaLocation(t *testing.T) {
 	if err := os.WriteFile(badPath, []byte(`<flow_cli_options bogus="1"><options><format>stream</format></options></flow_cli_options>`), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if err := flow.ValidateXSD(badPath, absXSD); err == nil {
+	if err := flowcore.ValidateXSD(badPath, absXSD); err == nil {
 		t.Fatal("expected unknown root attribute on flow_cli_options to fail options.xsd validation")
 	}
 }

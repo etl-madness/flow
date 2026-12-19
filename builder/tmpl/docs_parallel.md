@@ -88,7 +88,7 @@ Query multiple databases concurrently to determine synchronization state before 
 
 ```xml
 <pipeline xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-    xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
+    xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flowcore/main/xsd/pipeline.xsd">
     <variables>
         <variable name="SourceConn" type="string" value="sqlserver://SRV01:1433?database=AppDB&amp;integrated+security=true" />
         <variable name="TargetConn" type="string" value="sqlserver://SRV02:1433?database=ReportingDB&amp;integrated+security=true" />
@@ -165,7 +165,7 @@ Fetch disparate datasets from external REST endpoints in parallel, save them to 
 ```xml
 <pipeline description="Fetch multiple external data feeds concurrently"
     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-    xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
+    xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flowcore/main/xsd/pipeline.xsd">
     <variables>
         <variable name="ApiKey" type="string" value="secret_live_token" />
         <variable name="RatesJson" type="string" value="" />
@@ -204,7 +204,7 @@ Execute independent maintenance statements concurrently across large reporting t
 ```xml
 <pipeline description="Parallel table maintenance"
     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-    xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
+    xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flowcore/main/xsd/pipeline.xsd">
     <databases>
         <database name="warehouse_db" 
                   connection_string="sqlserver://WH01:1433?database=Warehouse&amp;integrated+security=true" 
@@ -235,7 +235,7 @@ Read multiple local data files simultaneously, run transformation scripts, and e
 ```xml
 <pipeline description="Parallel report extraction"
     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-    xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
+    xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flowcore/main/xsd/pipeline.xsd">
     <flow>
         <parallel id="generate_department_reports" max_threads="3">
             <excel_read id="read_finance" file="./data/finance_q3.xlsx" sheet="Summary" output_variable="FINANCE_DATA" />
@@ -257,7 +257,7 @@ Stream extracts concurrently from a core database into multiple target tables on
 ```xml
 <pipeline description="Concurrent multi-table replication"
     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-    xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
+    xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flowcore/main/xsd/pipeline.xsd">
     <databases>
         <database name="oltp_db" connection_string="sqlserver://OLTP:1433?database=Core&amp;integrated+security=true" max_open_conns="8" />
         <database name="olap_db" connection_string="sqlserver://OLAP:1433?database=Analytics&amp;integrated+security=true" max_open_conns="8" />

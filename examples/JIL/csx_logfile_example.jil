@@ -9,7 +9,7 @@ permission: gx,ge
 date_conditions: 1
 days_of_week: mon,tue,wed,thu,fri
 start_times: "06:00"
-description: "Executes the daily Go-Flow ETL CSX log processing pipeline"
+description: "Executes the daily flow ETL CSX log processing pipeline"
 std_out_file: "examples\LOGS\%AUTO_JOB_NAME%.log"
 std_err_file: "examples\LOGS\%AUTO_JOB_NAME%.log"
 alarm_if_fail: 1

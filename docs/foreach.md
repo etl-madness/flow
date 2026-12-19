@@ -169,7 +169,7 @@ Iterates through a database migration mapping table and bulk-streams each table 
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
 <pipeline xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
+          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flowcore/main/xsd/pipeline.xsd">
     <variables>
         <variable name="ReplicationPlan" type="string" 
                   value="SELECT source_table, destination_table, column_filter FROM etl_transfer_map WHERE is_active = 1" />
@@ -223,7 +223,7 @@ Generates monthly invoices for active accounts, isolating each customer transact
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
 <pipeline xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
+          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flowcore/main/xsd/pipeline.xsd">
     <databases>
         <database name="billing_db" driver="postgres" connection_string="host=billing.internal user=postgres dbname=billing" />
     </databases>
@@ -271,7 +271,7 @@ Buffers driver query results in memory to close the database connection immediat
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
 <pipeline xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
+          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flowcore/main/xsd/pipeline.xsd">
     <variables>
         <variable name="EXPORT_DIR" type="string" value="./exports/customers" />
     </variables>
@@ -314,7 +314,7 @@ Dispatches payment alerts via HTTP POST and asserts HTTP 200/201 response status
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
 <pipeline xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
+          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flowcore/main/xsd/pipeline.xsd">
     <databases>
         <database name="app_db" driver="sqlite" connection_string="file:app.db?cache=shared" />
     </databases>
@@ -357,7 +357,7 @@ Reads user authentication credentials and streams them into an embedded Badger/B
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
 <pipeline xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
+          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flowcore/main/xsd/pipeline.xsd">
     <databases>
         <database name="auth_sql" driver="postgres" connection_string="host=localhost dbname=auth" />
         <database name="cache_kv" driver="badger" connection_string="./data/cache.badger" />

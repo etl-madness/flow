@@ -59,7 +59,7 @@ Generates a standalone, styled HTML execution dashboard and writes it directly t
 
 ```xml
 <pipeline xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
+          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flowcore/main/xsd/pipeline.xsd">
     <variables>
         <variable name="PIPELINE_NAME" type="string" value="Nightly Customer Ledger Sync" />
         <variable name="RECORDS_PROCESSED" type="int" value="142580" />
@@ -108,7 +108,7 @@ Combines `<sql>` extraction with `<template_html>` collection iteration (`{{rang
 
 ```xml
 <pipeline xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
+          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flowcore/main/xsd/pipeline.xsd">
     <databases>
         <database name="sales_db" driver="sqlite" connection_string="./sales.db" />
     </databases>
@@ -157,7 +157,7 @@ Demonstrating that malicious inputs like `<script>alert('xss')</script>` are saf
 
 ```xml
 <pipeline xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
+          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flowcore/main/xsd/pipeline.xsd">
     <variables>
         <!-- Untrusted user input containing malicious markup -->
         <variable name="USER_INPUT" type="string" value="&lt;script&gt;alert('pwnd')&lt;/script&gt;" />

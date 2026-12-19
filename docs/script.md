@@ -162,7 +162,7 @@ This script inspects a directory, calculates file sizes and MD5 hashes, and outp
 
 ```xml
 <pipeline xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
+          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flowcore/main/xsd/pipeline.xsd">
     <variables>
         <variable name="TargetDir" type="string" value="./data_inbound" />
         <variable name="FileManifest" type="string" value="" />
@@ -257,7 +257,7 @@ Determines the host operating system at runtime using Go's built-in `runtime.GOO
 
 ```xml
 <pipeline xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
+          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flowcore/main/xsd/pipeline.xsd">
     <variables>
         <variable name="CurrentOS" type="string" value="" />
         <variable name="HostCores" type="int" value="1" />
@@ -321,7 +321,7 @@ Compresses ETL export files into a `.zip` archive across all platforms without c
 
 ```xml
 <pipeline xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
+          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flowcore/main/xsd/pipeline.xsd">
     <variables>
         <variable name="SourceFolder" type="string" value="./exports" />
         <variable name="ZipFile" type="string" value="./exports_archive.zip" />
@@ -409,7 +409,7 @@ Issues an HTTP POST request to an external token authority, parses the response 
 
 ```xml
 <pipeline xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
+          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flowcore/main/xsd/pipeline.xsd">
     <variables>
         <variable name="AuthEndpoint" type="string" value="https://auth.internal.example.com/oauth/token" />
         <variable name="ClientId" type="string" value="flow-etl-worker" />
@@ -494,7 +494,7 @@ Demonstrates modern PowerShell Core (`pwsh`) syntax that runs identically on Lin
 
 ```xml
 <pipeline xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
+          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flowcore/main/xsd/pipeline.xsd">
     <variables>
         <variable name="DiskSpaceReport" type="string" value="" />
     </variables>
@@ -534,7 +534,7 @@ A strictly POSIX-compliant shell script that runs under any Bourne-compatible sh
 
 ```xml
 <pipeline xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
+          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flowcore/main/xsd/pipeline.xsd">
     <variables>
         <variable name="StagingDir" type="string" value="./staging_data" />
         <variable name="CleanResult" type="string" value="" />
@@ -567,7 +567,7 @@ Executes C# code using `dotnet-script`, utilizing LINQ and `System.Text.Json` to
 
 ```xml
 <pipeline xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
+          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flowcore/main/xsd/pipeline.xsd">
     <variables>
         <variable name="RawScores" type="string" value="95,82,78,99,88,91,65,74" />
         <variable name="ScoreStats" type="string" value="" />
@@ -609,7 +609,7 @@ Uses the built-in `"host/db"` integration package to inspect an active database 
 
 ```xml
 <pipeline xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
+          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flowcore/main/xsd/pipeline.xsd">
     <databases>
         <database name="production_db"
                   driver="postgres"
@@ -679,7 +679,7 @@ Executes code stored inside a pipeline variable rather than an inline XML body. 
 
 ```xml
 <pipeline xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
+          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flowcore/main/xsd/pipeline.xsd">
     <variables>
         <variable name="DynamicGoCode" type="string">
             <value>
@@ -720,7 +720,7 @@ Executes lightweight, dependency-free Lua 5.1 scripts inside the embedded Gopher
 
 ```xml
 <pipeline xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
+          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flowcore/main/xsd/pipeline.xsd">
     <variables>
         <variable name="BasePrice" type="number" value="149.95" />
         <variable name="DiscountTier" type="string" value="GOLD" />
