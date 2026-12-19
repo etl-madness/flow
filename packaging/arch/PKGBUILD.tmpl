@@ -1,14 +1,14 @@
 # Maintainer: ETL Madness <maintainers@etl-madness.invalid>
-pkgname=go-flow
+pkgname=flow
 pkgver=__PKGVER__
 pkgrel=__PKGREL__
 pkgdesc="ETL Madness Flow pipeline engine, crypto_tool, and db_importer (installed in /opt/flow)"
 arch=('__CARCH__')
-url="https://github.com/etl-madness/go-flow"
+url="https://github.com/etl-madness/flow"
 license=('MIT')
 options=('!debug' '!strip')
-backup=('etc/profile.d/go-flow.sh')
-source=("go-flow-${pkgver}-staged.tar.gz")
+backup=('etc/profile.d/flow.sh')
+source=("flow-${pkgver}-staged.tar.gz")
 sha256sums=('SKIP')
 
 package() {
@@ -40,5 +40,5 @@ package() {
     install -m0644 "${srcdir}/LICENSE" "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
 
     install -dm0755 "${pkgdir}/etc/profile.d"
-    install -m0644 "${srcdir}/profile.d/go-flow.sh" "${pkgdir}/etc/profile.d/go-flow.sh"
+    install -m0644 "${srcdir}/profile.d/flow.sh" "${pkgdir}/etc/profile.d/flow.sh"
 }

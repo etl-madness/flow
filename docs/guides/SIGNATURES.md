@@ -1,6 +1,6 @@
 # Cross-Platform Digital Signatures Guide
 
-`go-flow` and its companion utility `crypto_tool` provide pure Go, zero-dependency digital signature creation and verification. This architecture ensures complete cross-platform parity across **Windows**, **Linux**, **macOS**, and **FreeBSD** without requiring OpenSSL, GPG, or Windows CryptoAPI / PowerShell binaries to be installed on target systems.
+`flow` and its companion utility `crypto_tool` provide pure Go, zero-dependency digital signature creation and verification. This architecture ensures complete cross-platform parity across **Windows**, **Linux**, **macOS**, and **FreeBSD** without requiring OpenSSL, GPG, or Windows CryptoAPI / PowerShell binaries to be installed on target systems.
 
 ---
 
@@ -16,7 +16,7 @@
 
 ## 2. Envelope Formats
 
-To safely store signatures alongside XML pipelines or in SQL databases without binary corruption or character encoding issues, `go-flow` supports both detached signatures and self-contained armored envelopes:
+To safely store signatures alongside XML pipelines or in SQL databases without binary corruption or character encoding issues, `flow` supports both detached signatures and self-contained armored envelopes:
 
 ### Detached Armor Envelope (`FLOWSIG:v1:`)
 Used when storing signatures as plain text:
@@ -34,20 +34,20 @@ Bundles both the cryptographic signature and the raw payload (XML or ciphertext)
 ```text
 FLOWSIGNED:v1:<FORMAT>:<base64-signature>:<base64-content>
 ```
-When `go-flow` encounters a `FLOWSIGNED:v1:` payload, it automatically extracts and validates the signature against the specified public key or certificate before passing the content to decryption or execution.
+When `flow` encounters a `FLOWSIGNED:v1:` payload, it automatically extracts and validates the signature against the specified public key or certificate before passing the content to decryption or execution.
 
 ---
 
 ## 3. Decoupled Pipeline Lifecycle
 
-`go-flow` executes a strict three-stage security pipeline:
+`flow` executes a strict three-stage security pipeline:
 
 ```mermaid
 flowchart TD
     A["Input Resource (File, DB, HTTP)"]
     A --> B["Stage 1: Signature Verify<br/>(OpenSSL, PKCS#7, or GPG)<br/>Validates author authenticity & payload integrity.<br/>Rejects tampered, altered, or unsigned resources."]
     B -->|Verified Payload| C["Stage 2: AES-256 Decrypt<br/>(PBKDF2 + SHA-256)<br/>Decrypts AES-256-GCM authenticated payload.<br/>Skips if payload was already unencrypted."]
-    C -->|Plaintext XML| D["Stage 3: Parse & Execute<br/>(go-flow Engine)<br/>Validates XML schema & AST, checks preflight,<br/>and executes pipeline workflows."]
+    C -->|Plaintext XML| D["Stage 3: Parse & Execute<br/>(flow Engine)<br/>Validates XML schema & AST, checks preflight,<br/>and executes pipeline workflows."]
 ```
 
 Both **Sign-then-Encrypt** and **Encrypt-then-Sign** workflows are supported transparently.

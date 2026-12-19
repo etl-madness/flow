@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/etl-madness/flow/flowcrypto"
+	"github.com/etl-madness/flowcore/flowcrypto"
 )
 
 func TestApplyXMLOptionsSecureEncrypted(t *testing.T) {
@@ -97,4 +97,3 @@ func TestApplyXMLOptionsVerifiedSigned(t *testing.T) {
 		t.Fatalf("expected debug=true, got %s", flag.Lookup("debug").Value.String())
 	}
 }
-

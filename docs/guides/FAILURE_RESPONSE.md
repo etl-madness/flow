@@ -1,6 +1,6 @@
 # Pipeline Failure Response & Error Propagation
 
-**By default, `go-flow` uses fail-fast execution.** When a node fails, the remaining nodes in the pipeline will **not** continue.
+**By default, `flow` uses fail-fast execution.** When a node fails, the remaining nodes in the pipeline will **not** continue.
 
 This document details how failure propagation, cooperative cancellation, transactional rollbacks, and explicit recovery blocks work across every orchestration primitive in the `flow` runtime engine.
 
@@ -25,7 +25,7 @@ In `Executor.executeNodes`, pipeline nodes are evaluated sequentially inside a `
 
 * As soon as any node returns `hasErr == true`, `executeNodes` emits the node failure event to registered sinks (`pipeline_events`), appends the `ScriptResult`, and immediately returns `true` to its caller.
 * All subsequent sibling nodes and parent containers are bypassed.
-* `Executor.executeRun` records the overall run status as `failed` in `pipeline_runs`, and `go-flow` exits with return code `1`.
+* `Executor.executeRun` records the overall run status as `failed` in `pipeline_runs`, and `flow` exits with return code `1`.
 
 ```mermaid
 flowchart TD

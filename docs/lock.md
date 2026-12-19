@@ -34,7 +34,7 @@ The `<lock>` container node provides distributed mutual exclusion around a block
 
 ```xml
 <pipeline xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
+          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flowcore/main/xsd/pipeline.xsd">
     <variables>
         <variable name="RUN_DATE" type="string" value="2026-12-03" />
     </variables>

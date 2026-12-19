@@ -18,7 +18,7 @@ Extract configuration or bulk upload data from an Excel sheet and send it to an 
 
 ```xml
 <pipeline xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
+          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flowcore/main/xsd/pipeline.xsd">
     <variables>
         <variable name="FILE_PATH" type="string" value="./uploads/new_users.xlsx" />
     </variables>
@@ -40,7 +40,7 @@ Sometimes data files don't have headers. You can set `header="false"` to process
 
 ```xml
 <pipeline xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
+          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flowcore/main/xsd/pipeline.xsd">
     <flow>
         <excel_read file="./raw_data/metrics.xlsx" sheet="RawMetrics" header="false" output_variable="RAW_DATA" />
         

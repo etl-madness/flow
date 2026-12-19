@@ -1,5 +1,5 @@
 <pipeline xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
+    xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flowcore/main/xsd/pipeline.xsd">
 
     <!-- 1. Pipeline Variables -->
     <variables>
@@ -11,7 +11,8 @@
          Uses SQLite for an immediately runnable, zero-dependency local example.
          To target other database engines, adjust the driver and connection_string:
            - SQL Server: driver="sqlserver" connection_string="sqlserver://server:1433?database=mydb"
-           - PostgreSQL: driver="postgres"  connection_string="postgres://user:pass@localhost:5432/mydb?sslmode=disable"
+           - PostgreSQL: driver="postgres"
+    connection_string="postgres://user:pass@localhost:5432/mydb?sslmode=disable"
            - MySQL:      driver="mysql"     connection_string="user:pass@tcp(localhost:3306)/mydb"
     -->
     <databases>

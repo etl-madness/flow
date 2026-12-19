@@ -1,5 +1,13 @@
 # Release Notes
 
+## Release Notes (v1.6.0) - Flow Rebrand & `flowcore v1.6.1`
+
+- Rebranded this application and repository from **`go-flow`** to **`Flow`** (`github.com/etl-madness/flow`) for the CLI, Visual Builder, `crypto_tool`, `db_importer`, and associated documentation and packaging.
+- Upgraded the execution core to **`github.com/etl-madness/flowcore v1.6.1`**. The core package that was previously named `flow` is now named `flowcore`; import paths and source references have been migrated from `github.com/etl-madness/flow` types to `github.com/etl-madness/flowcore`.
+- Updated the product metadata to version **`v1.6.0`** with the title **Flow command line with builtin UI**.
+- Preserved the existing `go-flow v1.4.2` dependency during the rebranding transition while adopting the new `flowcore v1.6.1` module for the current execution engine.
+- Updated tests and workspace imports for the `flow` / `flowcore` package split, including CLI purge behavior and node identity coverage.
+
 ## Release Notes (v1.4.2) - XSD `http`/`https` `XMLSchema-instance` Compatibility & `flow v1.5.4` C# `.NET` Isolation
 
 - Aligned with **`github.com/etl-madness/flow v1.5.4`**, adding per-job `<workDir>/.dotnet_home` isolation, unwritable `HOME` fallback, non-interactive `.NET` CLI defaults (`DOTNET_SKIP_FIRST_TIME_EXPERIENCE=1`, `DOTNET_NOLOGO=1`, `DOTNET_CLI_TELEMETRY_OPTOUT=1`), and `.dotnet/tools` / `/opt/dotnet-tools` lookup for `<script language="csx">` / `dotnet-script`.
@@ -25,7 +33,7 @@
 
 ### Overview
 
-Version `1.3.0` upgrades `go-flow` (CLI, Visual Builder, `crypto_tool`, and `db_importer`) to **`github.com/etl-madness/flow v1.5.0`** and aligns the bundled schema, Visual Builder, diagram/XSLT generators, examples, and documentation with the breaking **v1.5.0** `input_variable` / `output_variable` XML contract:
+Version `1.3.0` upgrades `flow` (CLI, Visual Builder, `crypto_tool`, and `db_importer`) to **`github.com/etl-madness/flow v1.5.0`** and aligns the bundled schema, Visual Builder, diagram/XSLT generators, examples, and documentation with the breaking **v1.5.0** `input_variable` / `output_variable` XML contract:
 
 1. **Bundled XSD & Runtime Upgrade (`go.mod`, `xsd/pipeline.xsd`)**:
    - Upgraded `github.com/etl-madness/flow` to `v1.5.0` and synced `xsd/pipeline.xsd` with the canonical v1.5.0 schema.
@@ -46,7 +54,7 @@ Version `1.3.0` upgrades `go-flow` (CLI, Visual Builder, `crypto_tool`, and `db_
 
 ### Overview
 
-Version `1.2.6` upgrades `go-flow` to **`github.com/etl-madness/flow v1.4.7`** and adds database server/catalog capture (`db_server`) to `pipeline_runs` and `pipeline_events` telemetry:
+Version `1.2.6` upgrades `flow` to **`github.com/etl-madness/flow v1.4.7`** and adds database server/catalog capture (`db_server`) to `pipeline_runs` and `pipeline_events` telemetry:
 
 1. **Database Server Identity Capture (`formating.go`, `main.go`)**:
    - Added `FetchDatabaseSessionIdentityWithServer` across all 5 supported engines (`SERVERPROPERTY('ServerName')` + `DB_NAME()` on SQL Server/Azure SQL, `inet_server_addr` + `current_database()` on PostgreSQL, `@@hostname` + `DATABASE()` on MySQL/MariaDB, `SERVER_HOST` + `DB_NAME` on Oracle, and `PRAGMA database_list` on SQLite).
@@ -59,15 +67,15 @@ Version `1.2.6` upgrades `go-flow` to **`github.com/etl-madness/flow v1.4.7`** a
 
 ### Overview
 
-Version `1.2.4` upgrades `go-flow` (CLI, Visual Builder, and `db_importer`) to **`github.com/etl-madness/flow v1.4.6`**, adding build-time and runtime database schema/table name overrides, dynamic DDL generation, and built-in Unix Kerberos SQL Server integrated authentication:
+Version `1.2.4` upgrades `flow` (CLI, Visual Builder, and `db_importer`) to **`github.com/etl-madness/flow v1.4.6`**, adding build-time and runtime database schema/table name overrides, dynamic DDL generation, and built-in Unix Kerberos SQL Server integrated authentication:
 
 1. **Configurable Database Schema & Table Names (`main.go`, `formating.go`, `resource_loader.go`, `builder/telemetry.go`, `db_importer/mssql_importer.go`)**:
-   - Added `-tables-config <path>` CLI flag and `FLOW_TABLES_CONFIG` environment variable support across `go-flow` and `db_importer` to override the database schema and/or any shared artifact (`pipeline_content`, `options_content`, `config_content`) and telemetry (`pipeline_runs`, `pipeline_events`) table names using a JSON or YAML mapping file.
-   - Added build-time override support via Go linker flags (`-ldflags="-X github.com/etl-madness/flow.DefaultSchema=..."`) across `go-flow`, `builder`, and `db_importer` without editing source files.
+   - Added `-tables-config <path>` CLI flag and `FLOW_TABLES_CONFIG` environment variable support across `flow` and `db_importer` to override the database schema and/or any shared artifact (`pipeline_content`, `options_content`, `config_content`) and telemetry (`pipeline_runs`, `pipeline_events`) table names using a JSON or YAML mapping file.
+   - Added build-time override support via Go linker flags (`-ldflags="-X github.com/etl-madness/flow.DefaultSchema=..."`) across `flow`, `builder`, and `db_importer` without editing source files.
    - Replaced hardcoded `dbo.` table prefixes in `main.go`, `formating.go`, `builder/telemetry.go`, and `db_importer/mssql_importer.go` with dialect-aware `flow.TableConfig` resolution, and updated `defaultSQLResourceColumn` in `resource_loader.go` to recognize custom-named artifact tables.
 
 2. **Dynamic DDL Generation (`-print-ddl <dialect>`)**:
-   - Added `-print-ddl <dialect>` (`sqlserver`, `postgres`, `mysql`, `sqlite`, `oracle`) to `go-flow` to render ready-to-run `CREATE SCHEMA` / `CREATE TABLE` / `CREATE INDEX` SQL matching the active build-time or `-tables-config` schema and table names.
+   - Added `-print-ddl <dialect>` (`sqlserver`, `postgres`, `mysql`, `sqlite`, `oracle`) to `flow` to render ready-to-run `CREATE SCHEMA` / `CREATE TABLE` / `CREATE INDEX` SQL matching the active build-time or `-tables-config` schema and table names.
 
 3. **Built-In Unix Kerberos SQL Server Integrated Authentication (`authenticator=krb5`)**:
    - Inherits automatic Unix Kerberos (`krb5`) registration and normalization from `github.com/etl-madness/flow v1.4.5` (`ConfigureUnixKerberosSQLServerAuth`), enabling `sqlserver://...?integrated+security=true&authenticator=krb5` across Linux, FreeBSD, OpenBSD, and macOS for pipeline `<database>` connections, `log_db` telemetry, `-import-file`/`-export`, and `db_importer`.
@@ -82,10 +90,10 @@ Version `1.2.4` upgrades `go-flow` (CLI, Visual Builder, and `db_importer`) to *
 
 ### Overview
 
-Version `1.2.2` hardens database-backed `sql://` and `db://` resource loading against SQL injection, introduces native cross-platform OS packaging and system manuals, consolidates cryptographic verification onto `flow/flowcrypto`, and expands automated test coverage across the repository:
+Version `1.2.2` hardens database-backed `sql://` and `db://` resource loading against SQL injection, introduces native cross-platform OS packaging and system manuals, consolidates cryptographic verification onto `flowcore/flowcrypto`, and expands automated test coverage across the repository:
 
 1. **Parameterized SQL Resource URI Lookups (`resource_loader.go` — Security Hardening)**:
-   - Replaced raw `#<SQL_QUERY>` execution in `loadFromDatabase` with structured URL-query-style lookup fragments matching `go-flowAPI v1.3.2`:
+   - Replaced raw `#<SQL_QUERY>` execution in `loadFromDatabase` with structured URL-query-style lookup fragments matching `flowAPI v1.3.2`:
      ```text
      sql://<driver>@<dsn>#table=<schema.table>[&column=<xml_col>][&key_col=<col>&key=<val> | &name=<val> | &id=<val>]
      ```
@@ -97,8 +105,8 @@ Version `1.2.2` hardens database-backed `sql://` and `db://` resource loading ag
    - Added packaging build scripts, manifests, and installation instructions across Debian/Ubuntu (`.deb`), RHEL/Fedora/SUSE (`.rpm`), Arch Linux (`.pkg.tar.zst`), macOS (`.pkg`), FreeBSD (`.pkg`), and Windows (`.msi`, `.zip`, and WinGet manifests).
    - Added Unix `man` pages (`flow(1)`, `crypto_tool(1)`, `db_importer(1)`, `flow-pipeline(5)`) and GNU Texinfo documentation (`flow.texi` / `flow.info`).
 
-3. **`flow/flowcrypto` Consolidation**:
-   - Removed the legacy in-tree `pkg/flowcrypto` duplicate in favor of the canonical `github.com/etl-madness/flow/flowcrypto` package across `flow`, `crypto_tool`, `db_importer`, and tests.
+3. **`flowcore/flowcrypto` Consolidation**:
+   - Removed the legacy in-tree `pkg/flowcrypto` duplicate in favor of the canonical `github.com/etl-madness/flowcore/flowcrypto` package across `flow`, `crypto_tool`, `db_importer`, and tests.
 
 4. **Builder, Documentation & Test Coverage Enhancements**:
    - Added Mermaid diagram sanitization (`docs/sanitize_mermaid.js`), sticky `<group>` canvas UX improvements, and redacted credential hygiene across offline documentation bundles.
@@ -153,7 +161,7 @@ Version 1.1.26 introduces opt-in database logging for per-node execution output 
 - **Runner Tab Control (`builder/tmpl/index.html`, `builder/html_content.go`)**:
   - Added `#runner-node-output` checkbox (unchecked by default) in the Runner configuration bar and appended `&node_output=true` to `/api/execute/stream` when checked.
 - **Server Execution Handler (`builder/server.go`)**:
-  - Updated `handleExecuteStream` to parse the `node_output` query parameter (`true` / `1`) and append `-node-output` to the `go-flow` CLI invocation.
+  - Updated `handleExecuteStream` to parse the `node_output` query parameter (`true` / `1`) and append `-node-output` to the `flow` CLI invocation.
 - **Telemetry API & Event Detail Modal (`builder/telemetry.go`, `builder/tmpl/index.html`)**:
   - Added `NodeOutput string` (`json:"node_output,omitempty"`) to `PipelineEventRecord` and scanned `node_output` in `QueryPipelineEvents`.
   - Added `#event-detail-output-box` to `#event-detail-modal` to display captured node output when inspecting `node.finished` events in the Observability tab.
@@ -332,7 +340,7 @@ Version 1.1.24 introduces extensive developer experience, visualization, and clo
     - `TestMermaidHooksInTemplates`: Validates Mermaid initialization, container query selectors, and rendering hooks across `tmpl/index.html` and `html_content.go`.
 - **Azure SQL Connection & Driver Resolution Tests**:
   - Verified driver detection logic in `formating_test.go` covering `azuresql`, `sqlserver`, `postgres`, `mysql`, `oracle`, and `sqlite`.
-- Full test suite passing across all packages (`github.com/etl-madness/go-flow`, `builder`, `crypto_tool`, `db_importer`, `pkg/flowcrypto`).
+- Full test suite passing across all packages (`github.com/etl-madness/flow`, `builder`, `crypto_tool`, `db_importer`, `pkg/flowcrypto`).
 
 ---
 
@@ -429,7 +437,7 @@ Version 1.1.23 delivers key observability, cryptographic, operational, and user 
   - `TestPipelineEventRecord_SPIDAndDBUser`: Verifies dynamic column scanning in `QueryPipelineEvents` and `QueryPipelineRuns`.
   - `TestPipelineEventModal_ContainsSPIDAndDBUser`: Verifies event detail modal field bindings.
   - `TestExecutionLogs_ContainsSPID`: Verifies SPID column headers, search filter, summary bar, and event table row bindings across both `tmpl/index.html` and embedded `html_content.go`.
-- Ran full test suite across all packages (`github.com/etl-madness/go-flow`, `builder`, `crypto_tool`, `db_importer`, `pkg/flowcrypto`); all 100% passing.
+- Ran full test suite across all packages (`github.com/etl-madness/flow`, `builder`, `crypto_tool`, `db_importer`, `pkg/flowcrypto`); all 100% passing.
 - Rebuilt `flow.exe` binary.
 
 ---

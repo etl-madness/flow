@@ -16,7 +16,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/etl-madness/flow"
+	"github.com/etl-madness/flowcore"
 )
 
 func TestCatalog(t *testing.T) {
@@ -1792,9 +1792,9 @@ func TestXMLEntityEscapingAndBuilderDraftRun(t *testing.T) {
 	}
 
 	// Verify Flow engine parser accepts the generated XML without syntax errors
-	cfg, err := flow.ParseXMLConfig([]byte(xmlContent))
+	cfg, err := flowcore.ParseXMLConfig([]byte(xmlContent))
 	if err != nil {
-		t.Fatalf("flow.ParseXMLConfig failed to parse generated XML: %v\nGenerated XML:\n%s", err, xmlContent)
+		t.Fatalf("flowcore.ore.ore.ParseXMLConfig failed to parse generated XML: %v\nGenerated XML:\n%s", err, xmlContent)
 	}
 	if len(cfg.Variables) != 2 {
 		t.Errorf("expected 2 variables, got %d", len(cfg.Variables))
@@ -1855,9 +1855,9 @@ func TestXMLEntityEscapingAndBuilderDraftRun(t *testing.T) {
 	if strings.Contains(string(writtenBytes), "&trustServerCertificate") {
 		t.Errorf("exported file should not contain unescaped &trustServerCertificate: %s", string(writtenBytes))
 	}
-	parsedExportCfg, err := flow.ParseXMLConfig(writtenBytes)
+	parsedExportCfg, err := flowcore.ParseXMLConfig(writtenBytes)
 	if err != nil {
-		t.Fatalf("flow.ParseXMLConfig failed on exported builder draft: %v\nExported XML:\n%s", err, string(writtenBytes))
+		t.Fatalf("flowcore.ParseXMLConfig failed on exported builder draft: %v\nExported XML:\n%s", err, string(writtenBytes))
 	}
 	if len(parsedExportCfg.Variables) != 1 || parsedExportCfg.Variables[0].Value != csRaw {
 		t.Errorf("unexpected parsed variables from exported builder draft: %+v", parsedExportCfg.Variables)

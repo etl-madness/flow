@@ -3,14 +3,14 @@
 This directory contains build scripts, package metadata, `man` pages, GNU `info` documentation, WiX `.msi` manifests, and WinGet YAML manifests for packaging **ETL Madness Flow** across Linux (`.deb`, `.rpm` for RHEL/Fedora/SUSE/openSUSE, and `.pkg.tar.zst` for Arch Linux), macOS (`.pkg`), FreeBSD (`.pkg`), OpenBSD (`.tgz`), and Windows (`.zip` & `.msi` for WinGet).
 
 - **Isolated Prefixes**: Unix packages install under `/opt/flow`, Windows machine-scope `.msi` installs under `C:\Program Files\ETL Madness\Flow\`, user-scope `.msi` installs under `%LOCALAPPDATA%\Programs\ETL Madness\Flow\`, and WinGet portable `.zip` installs inside `%LOCALAPPDATA%\Microsoft\WinGet\Packages\ETLMadness.GoFlow_...` so binaries never overwrite or conflict with existing system packages.
-- **Non-Colliding Package Metadata**: OS packages use `go-flow` (`com.etlmadness.go-flow` on macOS, `ETLMadness.GoFlow` on WinGet) so installing this suite will never replace an unrelated `flow` package.
+- **Non-Colliding Package Metadata**: OS packages use `flow` (`com.etlmadness.flow` on macOS, `ETLMadness.GoFlow` on WinGet) so installing this suite will never replace an unrelated `flow` package.
 - **No Background Service**: No `systemd`, `launchd`, `rc.d`, or Windows Service unit is installed.
 
 ---
 
 ## Included Assets & Install Locations
 
-All packages compile `go-flow` with `-o flow` (`flow.exe` on Windows) alongside `crypto_tool` and `db_importer` (`CGO_ENABLED=0`), and install documentation generated from `../flow-docs/docs/guides/COMPLETE_CLI_OPTIONS_AND_ARGUMENTS.md` and `../flow-docs/docs/guides/SUMMARY_OF_AVAILABLE_OPTIONS.md`:
+All packages compile `flow` with `-o flow` (`flow.exe` on Windows) alongside `crypto_tool` and `db_importer` (`CGO_ENABLED=0`), and install documentation generated from `../flow-docs/docs/guides/COMPLETE_CLI_OPTIONS_AND_ARGUMENTS.md` and `../flow-docs/docs/guides/SUMMARY_OF_AVAILABLE_OPTIONS.md`:
 
 | Asset | Linux (`.deb` / `.rpm` / Arch `.pkg.tar.zst`) | macOS (`.pkg`) | FreeBSD (`.pkg`) & OpenBSD (`.tgz`) | Windows (`.msi` / WinGet `.zip`) |
 | :--- | :--- | :--- | :--- | :--- |
@@ -20,7 +20,7 @@ All packages compile `go-flow` with `-o flow` (`flow.exe` on Windows) alongside 
 | **CLI & XML Documentation** | `/opt/flow/share/man/man{1,5}/*.gz` & `/opt/flow/share/info/{flow.info.gz,dir}` | `/opt/flow/share/man/man{1,5}/*.gz` & `/opt/flow/share/info/{flow.info.gz,dir}` | `/opt/flow/share/man/man{1,5}/*` & `/opt/flow/share/info/{flow.info.gz,dir}` | `<Prefix>\docs\*.md` & `<Prefix>\share\man\man{1,5}\*` |
 | **XSD Schemas** | `/opt/flow/share/xsd/{pipeline,options}.xsd` | `/opt/flow/share/xsd/{pipeline,options}.xsd` | `/opt/flow/share/xsd/{pipeline,options}.xsd` | `<Prefix>\share\xsd\{pipeline,options}.xsd` |
 | **License** | `/opt/flow/share/licenses/LICENSE` | `/opt/flow/share/licenses/LICENSE` | `/opt/flow/share/licenses/LICENSE` | `<Prefix>\LICENSE.txt` |
-| **`PATH` / `MANPATH` / `INFOPATH`** | `/etc/profile.d/go-flow.sh` *(appends `/opt/flow/bin` & `/opt/flow/share/info:`)* | `/private/etc/paths.d/go-flow` & `/private/etc/manpaths.d/go-flow` | FreeBSD: `/usr/local/etc/profile.d/go-flow.sh` & `/usr/local/etc/man.d/go-flow.conf`<br>OpenBSD: `/etc/profile.d/go-flow.sh` | MSI `Part="last"` `PATH` append / WinGet `Links` |
+| **`PATH` / `MANPATH` / `INFOPATH`** | `/etc/profile.d/flow.sh` *(appends `/opt/flow/bin` & `/opt/flow/share/info:`)* | `/private/etc/paths.d/flow` & `/private/etc/manpaths.d/flow` | FreeBSD: `/usr/local/etc/profile.d/flow.sh` & `/usr/local/etc/man.d/flow.conf`<br>OpenBSD: `/etc/profile.d/flow.sh` | MSI `Part="last"` `PATH` append / WinGet `Links` |
 
 *(On Windows, `<Prefix>` is `C:\Program Files\ETL Madness\Flow` for machine MSI, `%LOCALAPPDATA%\Programs\ETL Madness\Flow` for user MSI, or `%LOCALAPPDATA%\Microsoft\WinGet\Packages\ETLMadness.GoFlow_...` for portable `.zip`.)*
 
@@ -34,7 +34,7 @@ All packages compile `go-flow` with `-o flow` (`flow.exe` on Windows) alongside 
 packaging/
 ├── etc/
 │   └── profile.d/
-│       └── go-flow.sh           # POSIX sh login profile drop-in (PATH + INFOPATH)
+│       └── flow.sh           # POSIX sh login profile drop-in (PATH + INFOPATH)
 ├── man/
 │   ├── man1/
 │   │   ├── flow.1               # flow(1) CLI manual page
@@ -110,7 +110,7 @@ sh ./packaging/scripts/build-arch.sh amd64
 sh ./packaging/scripts/build-arch.sh arm64
 
 # Install with pacman:
-sudo pacman -U packaging/dist/go-flow-*-x86_64.pkg.tar.zst
+sudo pacman -U packaging/dist/flow-*-x86_64.pkg.tar.zst
 ```
 
 ### 5. macOS Installer (`.pkg`)
@@ -132,7 +132,7 @@ FREEBSD_MAJOR=14 sh ./packaging/scripts/build-freebsd-pkg.sh arm64
 ```
 
 ### 7. OpenBSD Package (`.tgz`)
-Run on OpenBSD (`/usr/sbin/pkg_create`); outputs `packaging/dist/openbsd-<arch>/go-flow-<version>.tgz` so the archive basename strictly satisfies `packages-specs(7)`:
+Run on OpenBSD (`/usr/sbin/pkg_create`); outputs `packaging/dist/openbsd-<arch>/flow-<version>.tgz` so the archive basename strictly satisfies `packages-specs(7)`:
 ```sh
 sh ./packaging/scripts/build-openbsd-pkg.sh amd64
 sh ./packaging/scripts/build-openbsd-pkg.sh arm64
@@ -180,82 +180,82 @@ See [winget/README.md](winget/README.md) for local `winget install --manifest` t
 
 ```sh
 # Install (pass ./ so apt resolves the local file)
-sudo apt install ./packaging/dist/go-flow_1.2.2-1_amd64.deb
+sudo apt install ./packaging/dist/flow_1.2.2-1_amd64.deb
 # Or directly with dpkg:
-sudo dpkg -i ./packaging/dist/go-flow_1.2.2-1_amd64.deb
+sudo dpkg -i ./packaging/dist/flow_1.2.2-1_amd64.deb
 
 # Activate PATH & INFOPATH in the current shell (new login shells load this automatically)
-. /etc/profile.d/go-flow.sh
+. /etc/profile.d/flow.sh
 
 # Verify
 /opt/flow/bin/flow -help
 man flow
 
-# Uninstall (use 'purge' to also remove /etc/profile.d/go-flow.sh)
-sudo apt purge go-flow
+# Uninstall (use 'purge' to also remove /etc/profile.d/flow.sh)
+sudo apt purge flow
 ```
 
 ### 2. RHEL / Fedora / Rocky / AlmaLinux (`.rpm`)
 
 ```sh
 # Install or upgrade
-sudo dnf install ./packaging/dist/go-flow-1.2.2-1.x86_64.rpm
+sudo dnf install ./packaging/dist/flow-1.2.2-1.x86_64.rpm
 # Or directly with rpm:
-sudo rpm -Uvh ./packaging/dist/go-flow-1.2.2-1.x86_64.rpm
+sudo rpm -Uvh ./packaging/dist/flow-1.2.2-1.x86_64.rpm
 
 # Activate PATH & INFOPATH in the current shell
-. /etc/profile.d/go-flow.sh
+. /etc/profile.d/flow.sh
 
 # Verify
 flow -help
 man flow
 
 # Uninstall
-sudo dnf remove go-flow
+sudo dnf remove flow
 ```
 
 ### 3. SUSE Linux Enterprise (SLES) & openSUSE (`.rpm`)
 
 ```sh
 # Install (use --no-gpg-checks or --allow-unsigned-rpm if the RPM is not GPG-signed)
-sudo zypper --no-gpg-checks install ./packaging/dist/go-flow-1.2.2-1.x86_64.rpm
+sudo zypper --no-gpg-checks install ./packaging/dist/flow-1.2.2-1.x86_64.rpm
 
 # Activate PATH & INFOPATH in the current shell
-. /etc/profile.d/go-flow.sh
+. /etc/profile.d/flow.sh
 
 # Verify
 flow -help
 man flow
 
 # Uninstall
-sudo zypper remove go-flow
+sudo zypper remove flow
 ```
 
 ### 4. Arch Linux / Manjaro (`.pkg.tar.zst`)
 
 ```sh
 # Install or upgrade local package archive
-sudo pacman -U ./packaging/dist/go-flow-1.2.2-1-x86_64.pkg.tar.zst
+sudo pacman -U ./packaging/dist/flow-1.2.2-1-x86_64.pkg.tar.zst
 
 # Activate PATH & INFOPATH in the current shell
-. /etc/profile.d/go-flow.sh
+. /etc/profile.d/flow.sh
 
 # Verify
 flow -help
 man flow
 
 # Uninstall
-sudo pacman -Rns go-flow
+sudo pacman -Rns flow
 ```
 
 ### 5. macOS (`.pkg`)
 
-**Graphical Install:** Double-click `go-flow-<version>-darwin-universal.pkg` (or `arm64`/`amd64`) and follow the macOS Installer prompts.
+**Graphical Install:** Double-click `flow-<version>-darwin-universal.pkg` (or `arm64`/`amd64`) and follow the macOS Installer prompts.
 
 **Command-Line Install:**
 ```sh
 # Install system-wide under /opt/flow
-sudo installer -pkg ./packaging/dist/go-flow-1.2.2-darwin-universal.pkg -target /
+sudo installer -pkg ./packaging/dist/flow-1.2.2-darwin-universal.pkg -target /
 
 # Refresh PATH and MANPATH in the current terminal (new terminals load paths.d automatically)
 eval "$(/usr/libexec/path_helper -s)"
@@ -266,46 +266,46 @@ man flow
 
 # Uninstall (macOS installer has no built-in uninstall subcommand)
 sudo rm -rf /opt/flow \
-            /private/etc/paths.d/go-flow \
-            /private/etc/manpaths.d/go-flow
-sudo pkgutil --forget com.etlmadness.go-flow
+            /private/etc/paths.d/flow \
+            /private/etc/manpaths.d/flow
+sudo pkgutil --forget com.etlmadness.flow
 ```
 
 ### 6. FreeBSD (`.pkg`)
 
 ```sh
 # Install local package (add -f to force reinstall of the same version)
-sudo pkg add ./packaging/dist/go-flow-1.2.2-freebsd-amd64.pkg
+sudo pkg add ./packaging/dist/flow-1.2.2-freebsd-amd64.pkg
 
 # Activate PATH & INFOPATH in the current shell
-. /usr/local/etc/profile.d/go-flow.sh
+. /usr/local/etc/profile.d/flow.sh
 
 # Verify
 flow -help
 man flow
 
 # Uninstall
-sudo pkg delete go-flow
+sudo pkg delete flow
 ```
 
 ### 7. OpenBSD (`.tgz`)
 
 ```sh
 # Install local package (-D unsigned allows unsigned local archives; omit if signed with signify)
-doas pkg_add -D unsigned ./packaging/dist/openbsd-amd64/go-flow-1.2.2.tgz
+doas pkg_add -D unsigned ./packaging/dist/openbsd-amd64/flow-1.2.2.tgz
 
 # Activate PATH, MANPATH, and INFOPATH in the current shell
-. /etc/profile.d/go-flow.sh
+. /etc/profile.d/flow.sh
 
 # Optional: persist for future login shells on OpenBSD ksh
-echo '[ -f /etc/profile.d/go-flow.sh ] && . /etc/profile.d/go-flow.sh' >> ~/.profile
+echo '[ -f /etc/profile.d/flow.sh ] && . /etc/profile.d/flow.sh' >> ~/.profile
 
 # Verify
 flow -help
 man flow
 
 # Uninstall
-doas pkg_delete go-flow
+doas pkg_delete flow
 ```
 
 ### 8. Windows — WinGet (`.zip` Portable & `.msi` Machine/User Scopes)
@@ -336,15 +336,15 @@ winget install --manifest .\packaging\dist\winget\e\ETLMadness\GoFlow\1.2.2\
 
 ### 9. Windows — Standalone `.msi` (`msiexec`)
 
-**Graphical Install:** Double-click `go-flow-<version>-windows-amd64.msi` for machine scope or `go-flow-<version>-windows-amd64-user.msi` for current-user scope.
+**Graphical Install:** Double-click `flow-<version>-windows-amd64.msi` for machine scope or `flow-<version>-windows-amd64-user.msi` for current-user scope.
 
 **Command-Line / Silent Install:**
 ```powershell
 # Silent machine-wide install into C:\Program Files\ETL Madness\Flow\
-msiexec /i .\packaging\dist\go-flow-1.2.2-windows-amd64.msi /qn /norestart
+msiexec /i .\packaging\dist\flow-1.2.2-windows-amd64.msi /qn /norestart
 
 # Silent current-user install into %LOCALAPPDATA%\Programs\ETL Madness\Flow\
-msiexec /i .\packaging\dist\go-flow-1.2.2-windows-amd64-user.msi /qn /norestart
+msiexec /i .\packaging\dist\flow-1.2.2-windows-amd64-user.msi /qn /norestart
 
 # Open a new terminal so the updated PATH takes effect, then verify:
 flow -help
@@ -352,8 +352,8 @@ crypto_tool -help
 db_importer -help
 
 # Silent uninstall
-msiexec /x .\packaging\dist\go-flow-1.2.2-windows-amd64.msi /qn /norestart
-msiexec /x .\packaging\dist\go-flow-1.2.2-windows-amd64-user.msi /qn /norestart
+msiexec /x .\packaging\dist\flow-1.2.2-windows-amd64.msi /qn /norestart
+msiexec /x .\packaging\dist\flow-1.2.2-windows-amd64-user.msi /qn /norestart
 ```
 
 ### 10. Windows — Standalone Portable `.zip` (Manual without WinGet)
@@ -361,7 +361,7 @@ msiexec /x .\packaging\dist\go-flow-1.2.2-windows-amd64-user.msi /qn /norestart
 ```powershell
 # Extract to a user directory
 $dest = "$env:LOCALAPPDATA\Programs\Flow"
-Expand-Archive -Path .\packaging\dist\go-flow-1.2.2-windows-amd64.zip -DestinationPath $dest -Force
+Expand-Archive -Path .\packaging\dist\flow-1.2.2-windows-amd64.zip -DestinationPath $dest -Force
 
 # Append bin\ to the end of User PATH if not already present
 $userPath = [Environment]::GetEnvironmentVariable("Path", "User")

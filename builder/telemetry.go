@@ -10,7 +10,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/etl-madness/flow"
+	"github.com/etl-madness/flowcore"
 )
 
 const (
@@ -19,8 +19,8 @@ const (
 )
 
 var (
-	activePipelineRunsTable   = flow.DefaultTableConfig().PipelineRuns
-	activePipelineEventsTable = flow.DefaultTableConfig().PipelineEvents
+	activePipelineRunsTable   = flowcore.DefaultTableConfig().PipelineRuns
+	activePipelineEventsTable = flowcore.DefaultTableConfig().PipelineEvents
 	telemetryMu               sync.RWMutex
 
 	ErrTableNotFound = errors.New("telemetry table not found in database")
@@ -47,9 +47,9 @@ func GetTelemetryTables() (string, string) {
 
 // PipelineRunRecord mirrors the schema of pipeline_runs for log inspection.
 type PipelineRunRecord struct {
-	RunID        string     `json:"run_id"`
-	FilePath     string     `json:"file_path"`
-	ConfigPath   string     `json:"config_path"`
+	RunID            string     `json:"run_id"`
+	FilePath         string     `json:"file_path"`
+	ConfigPath       string     `json:"config_path"`
 	Status           string     `json:"status"`
 	StartedAt        *time.Time `json:"started_at"`
 	FinishedAt       *time.Time `json:"finished_at"`
@@ -181,14 +181,14 @@ func validateBuilderTableName(table string) error {
 
 // QueryPipelineRuns retrieves pipeline execution runs from the selected database.
 // resolveBuilderTableName preserves explicit schema prefixes (e.g. "etl.pipeline_runs"),
-// qualifies unqualified names on SQL Server using flow.DefaultTableConfig().SchemaPrefix(),
+// qualifies unqualified names on SQL Server using flowcore.DefaultTableConfig().SchemaPrefix(),
 // and strips schema prefixes on SQLite.
 func resolveBuilderTableName(driver, table string) string {
 	d := strings.ToLower(strings.TrimSpace(driver))
 	t := strings.TrimSpace(table)
 	switch d {
 	case "sqlite", "sqlite3":
-		return flow.BaseTableName(t)
+		return flowcore.BaseTableName(t)
 	case "mysql", "mariadb":
 		if strings.HasPrefix(strings.ToLower(t), "dbo.") {
 			return t[4:]
@@ -196,7 +196,7 @@ func resolveBuilderTableName(driver, table string) string {
 		return t
 	case "sqlserver", "mssql", "azuresql":
 		if !strings.Contains(t, ".") {
-			return flow.DefaultTableConfig().SchemaPrefix() + t
+			return flowcore.DefaultTableConfig().SchemaPrefix() + t
 		}
 		return t
 	default:
@@ -298,7 +298,7 @@ func QueryPipelineRuns(ctx context.Context, db *sql.DB, driver string, runsTable
 		// If oracle fails on FETCH FIRST, try without FETCH FIRST and cap in memory
 		if driver == "oracle" {
 			fallbackQuery := fmt.Sprintf("SELECT * FROM %s WHERE %s ORDER BY started_at DESC", targetTable, whereClause) // #nosec G201 -- targetTable validated via validateBuilderTableName; whereClause uses static templates and bound args
-			fallbackRows, fallbackErr := db.QueryContext(ctx, fallbackQuery, args...) // #nosec G701 -- targetTable validated via validateBuilderTableName; whereClause uses static templates and bound args
+			fallbackRows, fallbackErr := db.QueryContext(ctx, fallbackQuery, args...)                                    // #nosec G701 -- targetTable validated via validateBuilderTableName; whereClause uses static templates and bound args
 			if fallbackErr != nil {
 				return nil, fallbackErr
 			}

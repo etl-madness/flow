@@ -2,7 +2,7 @@
 # Builds a FreeBSD (.pkg) package for ETL Madness Flow.
 # Installs binaries (flow, crypto_tool, db_importer), man pages, GNU Info
 # manual, XSD schemas, and license under /opt/flow, plus PATH and MANPATH
-# drop-ins under /usr/local/etc/profile.d/go-flow.sh and /usr/local/etc/man.d/go-flow.conf.
+# drop-ins under /usr/local/etc/profile.d/flow.sh and /usr/local/etc/man.d/flow.conf.
 # Does NOT install any /usr/local/etc/rc.d service script.
 
 set -eu
@@ -60,8 +60,8 @@ cp "${DOC_TMP}/info/dir" "${STAGE_DIR}/opt/flow/share/info/dir"
 cp "${REPO_ROOT}/xsd/pipeline.xsd" "${STAGE_DIR}/opt/flow/share/xsd/pipeline.xsd"
 cp "${REPO_ROOT}/xsd/options.xsd" "${STAGE_DIR}/opt/flow/share/xsd/options.xsd"
 cp "${REPO_ROOT}/LICENSE" "${STAGE_DIR}/opt/flow/share/licenses/LICENSE"
-cp "${PACKAGING_DIR}/etc/profile.d/go-flow.sh" "${STAGE_DIR}/usr/local/etc/profile.d/go-flow.sh"
-printf 'MANPATH /opt/flow/share/man\n' > "${STAGE_DIR}/usr/local/etc/man.d/go-flow.conf"
+cp "${PACKAGING_DIR}/etc/profile.d/flow.sh" "${STAGE_DIR}/usr/local/etc/profile.d/flow.sh"
+printf 'MANPATH /opt/flow/share/man\n' > "${STAGE_DIR}/usr/local/etc/man.d/flow.conf"
 
 chmod 0644 \
     "${STAGE_DIR}/opt/flow/share/man/man1/"*.1.gz \
@@ -70,8 +70,8 @@ chmod 0644 \
     "${STAGE_DIR}/opt/flow/share/info/dir" \
     "${STAGE_DIR}/opt/flow/share/xsd/"*.xsd \
     "${STAGE_DIR}/opt/flow/share/licenses/LICENSE" \
-    "${STAGE_DIR}/usr/local/etc/profile.d/go-flow.sh" \
-    "${STAGE_DIR}/usr/local/etc/man.d/go-flow.conf"
+    "${STAGE_DIR}/usr/local/etc/profile.d/flow.sh" \
+    "${STAGE_DIR}/usr/local/etc/man.d/flow.conf"
 
 SIZE_KB=$(du -sk "${STAGE_DIR}/opt/flow" "${STAGE_DIR}/usr/local/etc" | awk '{s+=$1} END {print s}')
 FLATSIZE=$((SIZE_KB * 1024))
@@ -95,8 +95,8 @@ cat > "$PLIST_FILE" <<'EOF'
 /opt/flow/share/xsd/pipeline.xsd
 /opt/flow/share/xsd/options.xsd
 /opt/flow/share/licenses/LICENSE
-@config /usr/local/etc/profile.d/go-flow.sh
-@config /usr/local/etc/man.d/go-flow.conf
+@config /usr/local/etc/profile.d/flow.sh
+@config /usr/local/etc/man.d/flow.conf
 EOF
 
 PKG_TMP_OUT="${WORK_DIR}/pkg-out"

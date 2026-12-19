@@ -104,7 +104,7 @@ Version 1.1.24 introduces extensive developer experience, visualization, and clo
     - `TestMermaidHooksInTemplates`: Validates Mermaid initialization, container query selectors, and rendering hooks across `tmpl/index.html` and `html_content.go`.
 - **Azure SQL Connection & Driver Resolution Tests**:
   - Verified driver detection logic in `formating_test.go` covering `azuresql`, `sqlserver`, `postgres`, `mysql`, `oracle`, and `sqlite`.
-- Full test suite passing across all packages (`github.com/etl-madness/go-flow`, `builder`, `crypto_tool`, `db_importer`, `pkg/flowcrypto`).
+- Full test suite passing across all packages (`github.com/etl-madness/flow`, `builder`, `crypto_tool`, `db_importer`, `pkg/flowcrypto`).
 
 ---
 
@@ -201,7 +201,7 @@ Version 1.1.23 delivers key observability, cryptographic, operational, and user 
   - `TestPipelineEventRecord_SPIDAndDBUser`: Verifies dynamic column scanning in `QueryPipelineEvents` and `QueryPipelineRuns`.
   - `TestPipelineEventModal_ContainsSPIDAndDBUser`: Verifies event detail modal field bindings.
   - `TestExecutionLogs_ContainsSPID`: Verifies SPID column headers, search filter, summary bar, and event table row bindings across both `tmpl/index.html` and embedded `html_content.go`.
-- Ran full test suite across all packages (`github.com/etl-madness/go-flow`, `builder`, `crypto_tool`, `db_importer`, `pkg/flowcrypto`); all 100% passing.
+- Ran full test suite across all packages (`github.com/etl-madness/flow`, `builder`, `crypto_tool`, `db_importer`, `pkg/flowcrypto`); all 100% passing.
 - Rebuilt `flow.exe` binary.
 
 ---

@@ -1540,7 +1540,7 @@ const IndexHTML = `
                 title.textContent = 'Add Component to ' + (sectionLabels[activePickerSection] || activePickerSection);
                 subtitle.textContent = activePickerSection === 'preflight'
                     ? 'Select any validation gate, assertion, SQL check, HTTP probe, or script for preflight.'
-                    : 'Select any task, conditional, loop, or step for the pipeline flow.';
+                    : 'Select any task, conditional, loop, or step for the pipeline flowcore.';
             }
 
             renderPickerList('');

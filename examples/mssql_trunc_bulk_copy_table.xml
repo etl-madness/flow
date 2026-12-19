@@ -1,6 +1,6 @@
 <pipeline description="Pipeline to truncate and bulk copy data between SQL Server tables"
     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-    xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
+    xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flowcore/main/xsd/pipeline.xsd">
     <variables>
         <!-- Connection strings (Replace with actual SQL Server connection details if needed) -->
         <variable name="Database1ConnStr" description="Connection string for database1"
@@ -13,7 +13,7 @@
         <!-- Initial value for ProcessDate -->
         <variable name="ProcessDate" description="Process date in format YYYY-MM-DD" type="string"
             value="" />
-             <variable name="BATCH_SIZE" description="Bulk copy batch size" type="string"
+        <variable name="BATCH_SIZE" description="Bulk copy batch size" type="string"
             value="25000" />
     </variables>
 
@@ -52,7 +52,8 @@
         <sql_bulk id="MSSQL_BLK_STREAM_to_xfr_cross_db_objects"
             description="Stream data in bulk from cross_db_objects in database1 to staging table in database2"
             db="database1" target_db="database2" target_table="[dbo].[xfr_cross_db_objects]"
-            batch_size="{{BATCH_SIZE}}" tablock="true" check_constraints="true" fire_triggers="false"
+            batch_size="{{BATCH_SIZE}}" tablock="true" check_constraints="true"
+            fire_triggers="false"
             keep_nulls="true">
             <![CDATA[
                     SELECT [object_servername],[object_servicename],[object_database],[object_id],[object_schema],[object_name],[object_type],[object_desc],[LoadDate] FROM [dbo].[cross_db_objects] (NOLOCK);

@@ -1,6 +1,6 @@
 # Security Architecture: Cryptographic Order of Operations & Options Guide
 
-This document details the exact **order of operations** for combining digital signatures and encryption in `go-flow`, explains the cryptographic design rationale, and provides a complete reference for all security options and CLI flags across `flow.exe`, `crypto_tool`, `db_importer`, and XML configuration files.
+This document details the exact **order of operations** for combining digital signatures and encryption in `flow`, explains the cryptographic design rationale, and provides a complete reference for all security options and CLI flags across `flow.exe`, `crypto_tool`, `db_importer`, and XML configuration files.
 
 ---
 

@@ -12,7 +12,7 @@ never overwrite or conflict with base or /usr/local packages:
     config repository importer and exporter.
 
 To add /opt/flow/bin, manual pages, and GNU Info pages to your login
-shell on OpenBSD, source /etc/profile.d/go-flow.sh from /etc/profile or
+shell on OpenBSD, source /etc/profile.d/flow.sh from /etc/profile or
 ~/.profile:
 
-    [ -f /etc/profile.d/go-flow.sh ] && . /etc/profile.d/go-flow.sh
+    [ -f /etc/profile.d/flow.sh ] && . /etc/profile.d/flow.sh

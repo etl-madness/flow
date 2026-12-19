@@ -10,11 +10,11 @@ REPO_ROOT=$(CDPATH= cd -- "${PACKAGING_DIR}/.." && pwd)
 
 BUILD_ROOT="${BUILD_ROOT:-${PACKAGING_DIR}/build}"
 DIST_DIR="${DIST_DIR:-${PACKAGING_DIR}/dist}"
-PKG_NAME="${PKG_NAME:-go-flow}"
+PKG_NAME="${PKG_NAME:-flow}"
 INSTALL_PREFIX="/opt/flow"
 FLOW_RELEASE="${FLOW_RELEASE:-1}"
 MAINTAINER="${MAINTAINER:-ETL Madness <maintainers@etl-madness.invalid>}"
-HOMEPAGE="${HOMEPAGE:-https://github.com/etl-madness/go-flow}"
+HOMEPAGE="${HOMEPAGE:-https://github.com/etl-madness/flow}"
 
 log_info() {
     printf '[INFO] %s\n' "$*"

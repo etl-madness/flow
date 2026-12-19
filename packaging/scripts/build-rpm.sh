@@ -1,7 +1,7 @@
 #!/bin/sh
 # Builds an RPM (.rpm) package for ETL Madness Flow (RHEL, Fedora, SUSE, openSUSE).
 # Installs binaries (flow, crypto_tool, db_importer), man pages, GNU Info
-# manual, XSD schemas, and license under /opt/flow, plus /etc/profile.d/go-flow.sh.
+# manual, XSD schemas, and license under /opt/flow, plus /etc/profile.d/flow.sh.
 # Does NOT install any background/systemd service.
 
 set -eu
@@ -47,10 +47,10 @@ stage_compressed_docs "${STAGE_SRC}/doc"
 cp "${REPO_ROOT}/xsd/pipeline.xsd" "${STAGE_SRC}/xsd/pipeline.xsd"
 cp "${REPO_ROOT}/xsd/options.xsd" "${STAGE_SRC}/xsd/options.xsd"
 cp "${REPO_ROOT}/LICENSE" "${STAGE_SRC}/LICENSE"
-cp "${PACKAGING_DIR}/etc/profile.d/go-flow.sh" "${STAGE_SRC}/profile.d/go-flow.sh"
+cp "${PACKAGING_DIR}/etc/profile.d/flow.sh" "${STAGE_SRC}/profile.d/flow.sh"
 
 if command -v rpmbuild >/dev/null 2>&1; then
-    TARBALL="${TOP_DIR}/SOURCES/go-flow-${RPM_VERSION}-staged.tar.gz"
+    TARBALL="${TOP_DIR}/SOURCES/flow-${RPM_VERSION}-staged.tar.gz"
     (
         cd "$STAGE_SRC"
         tar -czf "$TARBALL" bin doc xsd profile.d LICENSE

@@ -10,7 +10,7 @@ Pipeline variables are declared inside the `<variables>` collection at the begin
 
 ```xml
 <pipeline xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
+          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flowcore/main/xsd/pipeline.xsd">
     <variables description="Global pipeline configuration and state variables">
         <variable id="var-batch-id" name="BatchID" type="int" value="1001" description="Current batch identifier" />
         <variable id="var-target-table" name="TargetTable" type="string" value="daily_sales" description="Destination table" />
@@ -259,7 +259,7 @@ flowchart BT
 
 ```xml
 <pipeline xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
+          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flowcore/main/xsd/pipeline.xsd">
     <variables description="ETL batch parameters and thresholds">
         <variable id="v1" name="BatchID" type="int" value="42" description="Current execution batch ID" />
         <variable id="v2" name="BatchDate" type="date" value="2026-10-11" description="Processing calendar date" />
@@ -279,7 +279,7 @@ flowchart BT
 
 ```xml
 <pipeline xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
+          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flowcore/main/xsd/pipeline.xsd">
     <variables>
         <variable name="PendingCount" type="int" value="0" description="Number of pending records" />
     </variables>
@@ -306,7 +306,7 @@ flowchart BT
 
 ```xml
 <pipeline xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
+          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flowcore/main/xsd/pipeline.xsd">
     <variables>
         <variable name="SourceDir" type="string" value="./data/incoming" />
         <variable name="FileCount" type="int" value="0" />
@@ -349,7 +349,7 @@ flowchart BT
 
 ```xml
 <pipeline xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
+          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flowcore/main/xsd/pipeline.xsd">
     <variables>
         <variable name="BaseOutputDir" type="string" value="./output" />
     </variables>

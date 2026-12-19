@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/etl-madness/flow"
+	"github.com/etl-madness/flowcore"
 )
 
 func TestMermaidGenerationWithV1231Nodes(t *testing.T) {
@@ -135,7 +135,7 @@ func TestValidateXSDWithV1231Features(t *testing.T) {
 		t.Fatalf("failed to get absolute path of xsd: %v", err)
 	}
 
-	err = flow.ValidateXSD(xmlFile, absXSD)
+	err = flowcore.ValidateXSD(xmlFile, absXSD)
 	if err != nil {
 		t.Fatalf("pipeline with v1.2.31 features failed XSD validation: %v", err)
 	}
@@ -171,7 +171,7 @@ func TestValidateXSDAllowsInlineForeachQuery(t *testing.T) {
 		t.Fatalf("failed to get absolute path of xsd: %v", err)
 	}
 
-	err = flow.ValidateXSD(xmlFile, absXSD)
+	err = flowcore.ValidateXSD(xmlFile, absXSD)
 	if err != nil {
 		t.Fatalf("foreach inline SQL query should validate, but failed: %v", err)
 	}
@@ -180,7 +180,7 @@ func TestValidateXSDAllowsInlineForeachQuery(t *testing.T) {
 func TestProcessXSLTWithSchemaLocation(t *testing.T) {
 	xmlContent := `<?xml version="1.0" encoding="UTF-8"?>
 <pipeline xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-    xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
+    xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flowcore/main/xsd/pipeline.xsd">
     <variables>
         <variable name="test_var" type="string" value="hello" />
     </variables>

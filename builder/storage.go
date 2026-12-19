@@ -687,7 +687,7 @@ func (s *Storage) GetOrCreateDefaultOptions() string {
 
 	defaultOptions := `<?xml version="1.0" encoding="UTF-8"?>
 <options xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-         xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/go-flow/main/xsd/options.xsd">
+         xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/options.xsd">
     <file>scripts.xml</file>
     <debug>true</debug>
     <preflight>true</preflight>
@@ -1016,4 +1016,3 @@ func (s *Storage) DeleteSavedDatabaseConnection(id int64) error {
 	_, err := s.db.Exec("DELETE FROM saved_database_connections WHERE id = ?", id)
 	return err
 }
-

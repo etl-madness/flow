@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/etl-madness/flow"
+	"github.com/etl-madness/flowcore"
 	_ "modernc.org/sqlite"
 )
 
@@ -27,7 +27,7 @@ func TestGenerateRunID(t *testing.T) {
 }
 
 func TestConfigureExecutorOptionsPath(t *testing.T) {
-	executor := flow.NewExecutor(flow.NewRegistry())
+	executor := flowcore.NewExecutor(flowcore.NewRegistry())
 	dsn := "sql://sqlserver@sqlserver://sa:Password123!@localhost:1433?database=master&trustServerCertificate=true#SELECT OptionsXML FROM dbo.flow_options_content WHERE Name = 'OPTIONS_GLOBAL'"
 
 	configureExecutorOptionsPath(executor, dsn)
@@ -80,11 +80,11 @@ func TestDatabaseSinkRunDetails(t *testing.T) {
 	ctx := context.Background()
 
 	// Emit run.started event
-	err = sink.Emit(ctx, flow.ExecutionEvent{
+	err = sink.Emit(ctx, flowcore.ExecutionEvent{
 		RunID:       "run-abc-123",
-		Type:        flow.EventRunStarted,
+		Type:        flowcore.EventRunStarted,
 		OccurredAt:  time.Now().UTC(),
-		Status:      flow.RunStatusSucceeded,
+		Status:      flowcore.RunStatusSucceeded,
 		UserName:    "alice",
 		Hostname:    "etl-worker.example.com",
 		OptionsPath: "/tmp/options.xml",
@@ -98,12 +98,12 @@ func TestDatabaseSinkRunDetails(t *testing.T) {
 	}
 
 	// Emit run.finished event
-	err = sink.Emit(ctx, flow.ExecutionEvent{
+	err = sink.Emit(ctx, flowcore.ExecutionEvent{
 		RunID:        "run-abc-123",
-		Type:         flow.EventRunFinished,
+		Type:         flowcore.EventRunFinished,
 		OccurredAt:   time.Now().UTC(),
-		Status:       flow.RunStatusFailed,
-		ErrorClass:   flow.ErrorClassDatabase,
+		Status:       flowcore.RunStatusFailed,
+		ErrorClass:   flowcore.ErrorClassDatabase,
 		ErrorMessage: "connection timed out",
 	})
 	if err != nil {
@@ -433,14 +433,14 @@ func TestDatabaseSink_EmitsSPIDAndDBUser(t *testing.T) {
 	sink.SetSessionIdentity(12345, "etl_db_user", "flow_test_app")
 
 	ctx := context.Background()
-	err = sink.Emit(ctx, flow.ExecutionEvent{
+	err = sink.Emit(ctx, flowcore.ExecutionEvent{
 		RunID:       "run-spid-1",
 		ExecutionID: "exec-spid-1",
 		Sequence:    1,
-		Type:        flow.EventNodeStarted,
+		Type:        flowcore.EventNodeStarted,
 		NodeKind:    "query",
 		NodeID:      "node-1",
-		Status:      flow.RunStatusSucceeded,
+		Status:      flowcore.RunStatusSucceeded,
 		UserName:    "os_alice",
 		Hostname:    "worker-node",
 	})
@@ -602,11 +602,11 @@ func TestDatabaseSink_BackwardCompatibilityWithoutSPID(t *testing.T) {
 	sink.SetSessionIdentity(54321, "db_admin")
 
 	ctx := context.Background()
-	err = sink.Emit(ctx, flow.ExecutionEvent{
+	err = sink.Emit(ctx, flowcore.ExecutionEvent{
 		RunID:       "run-legacy-1",
 		ExecutionID: "exec-legacy-1",
 		Sequence:    1,
-		Type:        flow.EventNodeStarted,
+		Type:        flowcore.EventNodeStarted,
 		UserName:    "os_bob",
 	})
 	if err != nil {
@@ -690,24 +690,24 @@ func TestDatabaseSink_IndividualConnectionLogging(t *testing.T) {
 	sink.SetDBSessionIdentity("target_db", 3000, "tgt_user", "tgt_app")
 
 	// Register AST nodes
-	nodes := []flow.PipelineNode{
+	nodes := []flowcore.PipelineNode{
 		{
-			Kind: flow.NodeSQL,
-			SQL: &flow.SQLElement{
+			Kind: flowcore.NodeSQL,
+			SQL: &flowcore.SQLElement{
 				ID:     "fetch_step",
 				DBName: "source_db",
 			},
 		},
 		{
-			Kind: flow.NodeSQL,
-			SQL: &flow.SQLElement{
+			Kind: flowcore.NodeSQL,
+			SQL: &flowcore.SQLElement{
 				ID:     "insert_step",
 				DBName: "target_db",
 			},
 		},
 		{
-			Kind: flow.NodeScript,
-			Script: &flow.ScriptItem{
+			Kind: flowcore.NodeScript,
+			Script: &flowcore.ScriptItem{
 				ID: "transform_script",
 			},
 		},
@@ -717,68 +717,68 @@ func TestDatabaseSink_IndividualConnectionLogging(t *testing.T) {
 	now := time.Now().UTC()
 
 	// 1. Emit run.started lifecycle event
-	err = sink.Emit(ctx, flow.ExecutionEvent{
+	err = sink.Emit(ctx, flowcore.ExecutionEvent{
 		RunID:      "run-indiv-1",
 		Sequence:   1,
 		OccurredAt: now,
-		Type:       flow.EventRunStarted,
+		Type:       flowcore.EventRunStarted,
 	})
 	if err != nil {
 		t.Fatalf("failed emitting run.started: %v", err)
 	}
 
 	// 2. Emit source_step event
-	err = sink.Emit(ctx, flow.ExecutionEvent{
+	err = sink.Emit(ctx, flowcore.ExecutionEvent{
 		RunID:      "run-indiv-1",
 		Sequence:   2,
 		OccurredAt: now,
-		Type:       flow.EventNodeFinished,
+		Type:       flowcore.EventNodeFinished,
 		NodeKind:   "sql",
 		NodeID:     "fetch_step",
 		NodePath:   "sql[0]",
-		Status:     flow.RunStatusSucceeded,
+		Status:     flowcore.RunStatusSucceeded,
 	})
 	if err != nil {
 		t.Fatalf("failed emitting fetch_step: %v", err)
 	}
 
 	// 3. Emit insert_step event
-	err = sink.Emit(ctx, flow.ExecutionEvent{
+	err = sink.Emit(ctx, flowcore.ExecutionEvent{
 		RunID:      "run-indiv-1",
 		Sequence:   3,
 		OccurredAt: now,
-		Type:       flow.EventNodeFinished,
+		Type:       flowcore.EventNodeFinished,
 		NodeKind:   "sql",
 		NodeID:     "insert_step",
 		NodePath:   "sql[1]",
-		Status:     flow.RunStatusSucceeded,
+		Status:     flowcore.RunStatusSucceeded,
 	})
 	if err != nil {
 		t.Fatalf("failed emitting insert_step: %v", err)
 	}
 
 	// 4. Emit non-db script step event
-	err = sink.Emit(ctx, flow.ExecutionEvent{
+	err = sink.Emit(ctx, flowcore.ExecutionEvent{
 		RunID:      "run-indiv-1",
 		Sequence:   4,
 		OccurredAt: now,
-		Type:       flow.EventNodeFinished,
+		Type:       flowcore.EventNodeFinished,
 		NodeKind:   "script",
 		NodeID:     "transform_script",
 		NodePath:   "script[2]",
-		Status:     flow.RunStatusSucceeded,
+		Status:     flowcore.RunStatusSucceeded,
 	})
 	if err != nil {
 		t.Fatalf("failed emitting transform_script: %v", err)
 	}
 
 	// 5. Emit run.finished lifecycle event
-	err = sink.Emit(ctx, flow.ExecutionEvent{
+	err = sink.Emit(ctx, flowcore.ExecutionEvent{
 		RunID:      "run-indiv-1",
 		Sequence:   5,
 		OccurredAt: now,
-		Type:       flow.EventRunFinished,
-		Status:     flow.RunStatusSucceeded,
+		Type:       flowcore.EventRunFinished,
+		Status:     flowcore.RunStatusSucceeded,
 	})
 	if err != nil {
 		t.Fatalf("failed emitting run.finished: %v", err)
@@ -912,18 +912,18 @@ func TestDatabaseSink_SQLBulkCrossDatabaseConcatenation(t *testing.T) {
 	sink.SetDBSessionIdentity("source_db", 111, "alice", "ETL_Source")
 	sink.SetDBSessionIdentity("target_db", 222, "bob", "ETL_Target")
 
-	nodes := []flow.PipelineNode{
+	nodes := []flowcore.PipelineNode{
 		{
-			Kind: flow.NodeSQLBulk,
-			SQLBulk: &flow.SQLBulkElement{
+			Kind: flowcore.NodeSQLBulk,
+			SQLBulk: &flowcore.SQLBulkElement{
 				ID:       "cross_db_bulk",
 				DBName:   "source_db",
 				TargetDB: "target_db",
 			},
 		},
 		{
-			Kind: flow.NodeSQLBulk,
-			SQLBulk: &flow.SQLBulkElement{
+			Kind: flowcore.NodeSQLBulk,
+			SQLBulk: &flowcore.SQLBulkElement{
 				ID:       "same_db_bulk",
 				DBName:   "source_db",
 				TargetDB: "source_db",
@@ -935,30 +935,30 @@ func TestDatabaseSink_SQLBulkCrossDatabaseConcatenation(t *testing.T) {
 	now := time.Now().UTC()
 
 	// 1. Cross-database transfer
-	err = sink.Emit(ctx, flow.ExecutionEvent{
+	err = sink.Emit(ctx, flowcore.ExecutionEvent{
 		RunID:      "run-bulk-1",
 		Sequence:   1,
 		OccurredAt: now,
-		Type:       flow.EventNodeFinished,
+		Type:       flowcore.EventNodeFinished,
 		NodeKind:   "sql_bulk",
 		NodeID:     "cross_db_bulk",
 		NodePath:   "sql_bulk[0]",
-		Status:     flow.RunStatusSucceeded,
+		Status:     flowcore.RunStatusSucceeded,
 	})
 	if err != nil {
 		t.Fatalf("failed emitting cross_db_bulk: %v", err)
 	}
 
 	// 2. Same-database transfer
-	err = sink.Emit(ctx, flow.ExecutionEvent{
+	err = sink.Emit(ctx, flowcore.ExecutionEvent{
 		RunID:      "run-bulk-1",
 		Sequence:   2,
 		OccurredAt: now,
-		Type:       flow.EventNodeFinished,
+		Type:       flowcore.EventNodeFinished,
 		NodeKind:   "sql_bulk",
 		NodeID:     "same_db_bulk",
 		NodePath:   "sql_bulk[1]",
-		Status:     flow.RunStatusSucceeded,
+		Status:     flowcore.RunStatusSucceeded,
 	})
 	if err != nil {
 		t.Fatalf("failed emitting same_db_bulk: %v", err)
@@ -1006,10 +1006,10 @@ func TestDatabaseSink_NumericSPIDFallback(t *testing.T) {
 	sink.SetDBSessionIdentity("source_db", 111, "alice", "ETL_Source")
 	sink.SetDBSessionIdentity("target_db", 222, "bob", "ETL_Target")
 
-	sink.RegisterNodes([]flow.PipelineNode{
+	sink.RegisterNodes([]flowcore.PipelineNode{
 		{
-			Kind: flow.NodeSQLBulk,
-			SQLBulk: &flow.SQLBulkElement{
+			Kind: flowcore.NodeSQLBulk,
+			SQLBulk: &flowcore.SQLBulkElement{
 				ID:       "cross_db_bulk",
 				DBName:   "source_db",
 				TargetDB: "target_db",
@@ -1018,7 +1018,7 @@ func TestDatabaseSink_NumericSPIDFallback(t *testing.T) {
 	})
 
 	ctx := context.Background()
-	spid, srcSPIDInt, appName, dbUser, _ := sink.resolveEventIdentity(ctx, flow.ExecutionEvent{
+	spid, srcSPIDInt, appName, dbUser, _ := sink.resolveEventIdentity(ctx, flowcore.ExecutionEvent{
 		NodeKind: "sql_bulk",
 		NodeID:   "cross_db_bulk",
 	})
@@ -1076,17 +1076,17 @@ func TestDatabaseSink_NodeOutputLogging(t *testing.T) {
 	if sinkOff.LogNodeOutput() {
 		t.Fatalf("expected LogNodeOutput to be false by default")
 	}
-	_ = sinkOff.Emit(ctx, flow.ExecutionEvent{
+	_ = sinkOff.Emit(ctx, flowcore.ExecutionEvent{
 		RunID:       "run-off",
 		ExecutionID: "exec-1",
 		Sequence:    1,
 		OccurredAt:  now,
-		Type:        flow.EventNodeFinished,
+		Type:        flowcore.EventNodeFinished,
 		NodeKind:    "cmd",
 		NodeID:      "step_1",
-		Status:      flow.RunStatusSucceeded,
+		Status:      flowcore.RunStatusSucceeded,
 	})
-	if err := sinkOff.RecordNodeOutputs(ctx, []flow.ScriptResult{
+	if err := sinkOff.RecordNodeOutputs(ctx, []flowcore.ScriptResult{
 		{ScriptID: "step_1", ResultsString: "hello world"},
 	}); err != nil {
 		t.Fatalf("RecordNodeOutputs (off) returned error: %v", err)
@@ -1107,40 +1107,40 @@ func TestDatabaseSink_NodeOutputLogging(t *testing.T) {
 		t.Fatalf("expected LogNodeOutput to be true after SetLogNodeOutput(true)")
 	}
 
-	_ = sinkOn.Emit(ctx, flow.ExecutionEvent{
+	_ = sinkOn.Emit(ctx, flowcore.ExecutionEvent{
 		RunID:      "run-on",
 		Sequence:   1,
 		OccurredAt: now,
-		Type:       flow.EventRunStarted,
+		Type:       flowcore.EventRunStarted,
 	})
-	_ = sinkOn.Emit(ctx, flow.ExecutionEvent{
+	_ = sinkOn.Emit(ctx, flowcore.ExecutionEvent{
 		RunID:       "run-on",
 		ExecutionID: "exec-step-a",
 		Sequence:    2,
 		OccurredAt:  now,
-		Type:        flow.EventNodeStarted,
+		Type:        flowcore.EventNodeStarted,
 		NodeKind:    "cmd",
 		NodeID:      "step_a",
 	})
-	_ = sinkOn.Emit(ctx, flow.ExecutionEvent{
+	_ = sinkOn.Emit(ctx, flowcore.ExecutionEvent{
 		RunID:       "run-on",
 		ExecutionID: "exec-step-a",
 		Sequence:    3,
 		OccurredAt:  now,
-		Type:        flow.EventNodeFinished,
+		Type:        flowcore.EventNodeFinished,
 		NodeKind:    "cmd",
 		NodeID:      "step_a",
-		Status:      flow.RunStatusSucceeded,
+		Status:      flowcore.RunStatusSucceeded,
 	})
-	_ = sinkOn.Emit(ctx, flow.ExecutionEvent{
+	_ = sinkOn.Emit(ctx, flowcore.ExecutionEvent{
 		RunID:      "run-on",
 		Sequence:   4,
 		OccurredAt: now,
-		Type:       flow.EventRunFinished,
-		Status:     flow.RunStatusSucceeded,
+		Type:       flowcore.EventRunFinished,
+		Status:     flowcore.RunStatusSucceeded,
 	})
 
-	if err := sinkOn.RecordNodeOutputs(ctx, []flow.ScriptResult{
+	if err := sinkOn.RecordNodeOutputs(ctx, []flowcore.ScriptResult{
 		{ScriptID: "step_a", ResultsString: "Connected with password=mySecret123; rows=42"},
 	}); err != nil {
 		t.Fatalf("RecordNodeOutputs (on) returned error: %v", err)
@@ -1175,6 +1175,3 @@ func TestDatabaseSink_NodeOutputLogging(t *testing.T) {
 		t.Errorf("expected truncated output to end with %q", nodeOutputTruncationSuffix)
 	}
 }
-
-
-

@@ -19,7 +19,7 @@ Generate a dynamic HTML report using the `<template>` node and save the resultin
 
 ```xml
 <pipeline xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
+          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flowcore/main/xsd/pipeline.xsd">
     <variables>
         <variable name="REPORT_DATE" type="string" value="2026-08-25" />
     </variables>
@@ -45,7 +45,7 @@ Read an existing file, process or modify it using a script (like Go, Bash, or Po
 
 ```xml
 <pipeline xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
+          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flowcore/main/xsd/pipeline.xsd">
     <scripts>
         <!-- 1. Read input CSV -->
         <file_read file="./data/raw_users.csv" output_variable="RAW_CSV" />

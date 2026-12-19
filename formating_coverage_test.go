@@ -11,7 +11,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/etl-madness/flow"
+	"github.com/etl-madness/flowcore"
 )
 
 // stubSQLDriver is a lightweight in-memory database/sql/driver for testing
@@ -19,11 +19,11 @@ import (
 type stubSQLDriver struct{}
 
 type stubSQLState struct {
-	mu          sync.Mutex
-	queryFunc   func(query string) ([]string, [][]driver.Value, error)
-	execErr     error
-	colTypeMap  map[string]string
-	colLenMap   map[string]int64
+	mu         sync.Mutex
+	queryFunc  func(query string) ([]string, [][]driver.Value, error)
+	execErr    error
+	colTypeMap map[string]string
+	colLenMap  map[string]int64
 }
 
 var (
@@ -43,9 +43,11 @@ func (d *stubSQLDriver) Open(_ string) (driver.Conn, error) {
 
 type stubSQLConn struct{}
 
-func (c *stubSQLConn) Prepare(query string) (driver.Stmt, error) { return nil, errors.New("not implemented") }
-func (c *stubSQLConn) Close() error                              { return nil }
-func (c *stubSQLConn) Begin() (driver.Tx, error)                 { return nil, errors.New("not implemented") }
+func (c *stubSQLConn) Prepare(query string) (driver.Stmt, error) {
+	return nil, errors.New("not implemented")
+}
+func (c *stubSQLConn) Close() error              { return nil }
+func (c *stubSQLConn) Begin() (driver.Tx, error) { return nil, errors.New("not implemented") }
 
 func (c *stubSQLConn) ExecContext(_ context.Context, _ string, _ []driver.NamedValue) (driver.Result, error) {
 	stubState.mu.Lock()
@@ -110,12 +112,12 @@ func (r *stubSQLRows) ColumnTypeLength(index int) (int64, bool) {
 
 type errEventSink struct{ err error }
 
-func (e errEventSink) Emit(_ context.Context, _ flow.ExecutionEvent) error { return e.err }
+func (e errEventSink) Emit(_ context.Context, _ flowcore.ExecutionEvent) error { return e.err }
 
 func TestMultiSinkReturnsFirstError(t *testing.T) {
 	want := errors.New("sink boom")
-	ms := &MultiSink{Sinks: []flow.EventSink{errEventSink{err: want}, errEventSink{err: errors.New("second")}}}
-	if err := ms.Emit(context.Background(), flow.ExecutionEvent{}); !errors.Is(err, want) {
+	ms := &MultiSink{Sinks: []flowcore.EventSink{errEventSink{err: want}, errEventSink{err: errors.New("second")}}}
+	if err := ms.Emit(context.Background(), flowcore.ExecutionEvent{}); !errors.Is(err, want) {
 		t.Fatalf("got %v, want %v", err, want)
 	}
 }
@@ -259,26 +261,26 @@ func TestDatabaseSinkGettersAndEdgeCases(t *testing.T) {
 	}
 
 	// RegisterNodes with ElseNodes & unknown node kind
-	nilSink.RegisterNodes([]flow.PipelineNode{
+	nilSink.RegisterNodes([]flowcore.PipelineNode{
 		{
-			Kind: flow.NodeIf,
-			ElseNodes: []flow.PipelineNode{
-				{Kind: flow.NodeSQL, SQL: &flow.SQLElement{ID: "else_sql", DBName: "db_else"}},
+			Kind: flowcore.NodeIf,
+			ElseNodes: []flowcore.PipelineNode{
+				{Kind: flowcore.NodeSQL, SQL: &flowcore.SQLElement{ID: "else_sql", DBName: "db_else"}},
 			},
 		},
 	})
-	if kind, id := nodeIdentityFromAST(flow.PipelineNode{Kind: flow.NodeKind(999)}); kind != "unknown" || id != "" {
+	if kind, id := nodeIdentityFromAST(flowcore.PipelineNode{Kind: flowcore.NodeKind(999)}); kind != "unknown" || id != "" {
 		t.Fatalf("unexpected unknown node identity: %q, %q", kind, id)
 	}
 
 	// resolveEventIdentity fallbacks for sql_bulk (empty TargetDB + failed fetch) and non-bulk failed fetch
 	nilSink.RegisterNodeTarget("bulk_no_tgt", NodeDBTarget{NodeKind: "sql_bulk", DBName: "unregistered"})
-	spid, _, _, _, _ := nilSink.resolveEventIdentity(context.Background(), flow.ExecutionEvent{NodeID: "bulk_no_tgt"})
+	spid, _, _, _, _ := nilSink.resolveEventIdentity(context.Background(), flowcore.ExecutionEvent{NodeID: "bulk_no_tgt"})
 	if spid != int64(123) {
 		t.Fatalf("expected default spid 123, got %v", spid)
 	}
 	nilSink.RegisterNodeTarget("sql_fail", NodeDBTarget{NodeKind: "sql", DBName: "unregistered"})
-	spid, _, _, _, _ = nilSink.resolveEventIdentity(context.Background(), flow.ExecutionEvent{NodeID: "sql_fail"})
+	spid, _, _, _, _ = nilSink.resolveEventIdentity(context.Background(), flowcore.ExecutionEvent{NodeID: "sql_fail"})
 	if spid != int64(123) {
 		t.Fatalf("expected default spid 123, got %v", spid)
 	}
@@ -321,11 +323,11 @@ func TestDatabaseSinkStubDetectAndEmitAndRecordOutputs(t *testing.T) {
 
 	s2 := &DatabaseSink{DB: db, Driver: "postgres", logNodeOutput: true}
 	// colsDetected == false triggers detectColumns inside Emit
-	if err := s2.Emit(ctx, flow.ExecutionEvent{
+	if err := s2.Emit(ctx, flowcore.ExecutionEvent{
 		RunID:       "r1",
 		ExecutionID: "e1",
 		NodeID:      "n1",
-		Type:        flow.EventNodeFinished,
+		Type:        flowcore.EventNodeFinished,
 	}); err != nil {
 		t.Fatalf("Emit failed: %v", err)
 	}
@@ -336,12 +338,12 @@ func TestDatabaseSinkStubDetectAndEmitAndRecordOutputs(t *testing.T) {
 	// Emit with empty query/cols triggers fallback rebuild + default switch branch
 	s2.configuredCols = []string{"custom_unknown_col"}
 	s2.insertQuery = "INSERT INTO t (c) VALUES ($1)"
-	if err := s2.Emit(ctx, flow.ExecutionEvent{RunID: "r1"}); err != nil {
+	if err := s2.Emit(ctx, flowcore.ExecutionEvent{RunID: "r1"}); err != nil {
 		t.Fatalf("Emit with unknown col failed: %v", err)
 	}
 	s2.insertQuery = ""
 	s2.configuredCols = nil
-	if err := s2.Emit(ctx, flow.ExecutionEvent{RunID: "r1"}); err != nil {
+	if err := s2.Emit(ctx, flowcore.ExecutionEvent{RunID: "r1"}); err != nil {
 		t.Fatalf("Emit with empty query failed: %v", err)
 	}
 
@@ -350,18 +352,18 @@ func TestDatabaseSinkStubDetectAndEmitAndRecordOutputs(t *testing.T) {
 	stubState.mu.Lock()
 	stubState.execErr = errors.New("update failed")
 	stubState.mu.Unlock()
-	if err := s2.RecordNodeOutputs(ctx, []flow.ScriptResult{{ScriptID: "n1", ResultsString: strings.Repeat("x", 100)}}); err == nil {
+	if err := s2.RecordNodeOutputs(ctx, []flowcore.ScriptResult{{ScriptID: "n1", ResultsString: strings.Repeat("x", 100)}}); err == nil {
 		t.Fatal("expected exec error from RecordNodeOutputs")
 	}
 
 	// RecordNodeOutputs with no matching results
-	if err := s2.RecordNodeOutputs(ctx, []flow.ScriptResult{{ScriptID: "other", ResultsString: "ok"}}); err != nil {
+	if err := s2.RecordNodeOutputs(ctx, []flowcore.ScriptResult{{ScriptID: "other", ResultsString: "ok"}}); err != nil {
 		t.Fatalf("expected nil for unmatched outputs, got %v", err)
 	}
 
 	// RecordNodeOutputs with missing runID
 	s2.runID = ""
-	if err := s2.RecordNodeOutputs(ctx, []flow.ScriptResult{{ScriptID: "n1", ResultsString: "ok"}}); err != nil {
+	if err := s2.RecordNodeOutputs(ctx, []flowcore.ScriptResult{{ScriptID: "n1", ResultsString: "ok"}}); err != nil {
 		t.Fatalf("expected nil for empty runID, got %v", err)
 	}
 }
@@ -401,7 +403,7 @@ func TestTruncateRedactMatchAndQueries(t *testing.T) {
 		{ExecutionID: "e1", NodeID: "n1"},
 		{ExecutionID: "e2", NodeID: "n1"},
 	}
-	results := []flow.ScriptResult{
+	results := []flowcore.ScriptResult{
 		{ScriptID: "n1", ResultsString: "first"},
 		{ScriptID: "n1", ResultsString: "second"},
 	}

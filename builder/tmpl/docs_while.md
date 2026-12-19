@@ -100,7 +100,7 @@ Poll the status of a long-running SQL Server Agent or stored procedure task unti
 ```xml
 <pipeline description="Poll MSSQL background job status"
     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-    xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
+    xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flowcore/main/xsd/pipeline.xsd">
     <variables>
         <variable name="JobStatus" type="string" value="RUNNING" />
         <variable name="TargetJobId" type="string" value="JOB_2026_0981" />
@@ -161,7 +161,7 @@ Retrieve records page by page from an external REST API until `has_more` returns
 ```xml
 <pipeline description="Paginated REST API Data Extraction"
     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-    xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
+    xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flowcore/main/xsd/pipeline.xsd">
     <variables>
         <variable name="PAGE_NUM" type="int" value="1" />
         <variable name="HAS_MORE" type="string" value="true" />
@@ -206,7 +206,7 @@ Wait for a remote container or database service to become healthy with exponenti
 ```xml
 <pipeline description="Wait for remote service readiness"
     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-    xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
+    xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flowcore/main/xsd/pipeline.xsd">
     <variables>
         <variable name="IS_READY" type="string" value="false" />
         <variable name="HTTP_STATUS" type="int" value="0" />
@@ -246,7 +246,7 @@ Process a work queue in batches until no pending records remain in the queue tab
 ```xml
 <pipeline description="Drain work queue table in batches"
     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-    xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
+    xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flowcore/main/xsd/pipeline.xsd">
     <variables>
         <variable name="PENDING_COUNT" type="int" value="1" />
     </variables>
@@ -290,7 +290,7 @@ Poll a cloud export or machine learning job until status reaches either `COMPLET
 ```xml
 <pipeline description="Cloud export job status monitor"
     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-    xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
+    xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flowcore/main/xsd/pipeline.xsd">
     <variables>
         <variable name="JOB_ID" type="string" value="EXP_8829" />
         <variable name="STATUS" type="string" value="PENDING" />

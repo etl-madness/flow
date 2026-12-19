@@ -1,13 +1,13 @@
 %global debug_package %{nil}
 %define __strip /bin/true
 
-Name:           go-flow
+Name:           flow
 Version:        %{_flow_version}
 Release:        %{_flow_release}%{?dist}
 Summary:        ETL Madness Flow pipeline engine, crypto_tool, and db_importer
 License:        MIT
-URL:            https://github.com/etl-madness/go-flow
-Source0:        go-flow-%{_flow_version}-staged.tar.gz
+URL:            https://github.com/etl-madness/flow
+Source0:        flow-%{_flow_version}-staged.tar.gz
 
 %description
 ETL Madness Flow is an XML-driven ETL and data workflow ecosystem installed
@@ -19,7 +19,7 @@ under /opt/flow so its utilities never conflict with existing system packages:
 - /opt/flow/bin/db_importer: SQL Server XML importer and exporter.
 
 %prep
-%setup -q -c -n go-flow-%{_flow_version}
+%setup -q -c -n flow-%{_flow_version}
 
 %build
 # Pre-compiled pure-Go static binaries and compressed docs are staged in Source0.
@@ -51,7 +51,7 @@ install -d -m 0755 %{buildroot}/opt/flow/share/licenses
 install -m 0644 LICENSE %{buildroot}/opt/flow/share/licenses/LICENSE
 
 install -d -m 0755 %{buildroot}/etc/profile.d
-install -m 0644 profile.d/go-flow.sh %{buildroot}/etc/profile.d/go-flow.sh
+install -m 0644 profile.d/flow.sh %{buildroot}/etc/profile.d/flow.sh
 
 %files
 %license /opt/flow/share/licenses/LICENSE
@@ -75,4 +75,4 @@ install -m 0644 profile.d/go-flow.sh %{buildroot}/etc/profile.d/go-flow.sh
 /opt/flow/share/xsd/pipeline.xsd
 /opt/flow/share/xsd/options.xsd
 %dir /opt/flow/share/licenses
-%config(noreplace) /etc/profile.d/go-flow.sh
+%config(noreplace) /etc/profile.d/flow.sh

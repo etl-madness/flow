@@ -6,31 +6,31 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/etl-madness/flow"
+	"github.com/etl-madness/flowcore"
 )
 
 func TestNodeIdentityForPayloads(t *testing.T) {
 	tests := []struct {
-		node flow.PipelineNode
+		node flowcore.PipelineNode
 		kind string
 	}{
-		{flow.PipelineNode{Kind: flow.NodeKV, KV: &flow.KVElement{ID: "node"}}, "kv"},
-		{flow.PipelineNode{Kind: flow.NodeKVBulk, KVBulk: &flow.KVBulkElement{ID: "node"}}, "kv_bulk"},
-		{flow.PipelineNode{Kind: flow.NodeAssert, Assert: &flow.AssertElement{ID: "node"}}, "assert"},
-		{flow.PipelineNode{Kind: flow.NodeSQL, SQL: &flow.SQLElement{ID: "node"}}, "sql"},
-		{flow.PipelineNode{Kind: flow.NodeSQLBulk, SQLBulk: &flow.SQLBulkElement{ID: "node"}}, "sql_bulk"},
-		{flow.PipelineNode{Kind: flow.NodeScript, Script: &flow.ScriptItem{ID: "node"}}, "script"},
-		{flow.PipelineNode{Kind: flow.NodeHTTPClient, HTTPClient: &flow.HTTPClientElement{ID: "node"}}, "http_client"},
-		{flow.PipelineNode{Kind: flow.NodeTemplate, Template: &flow.TemplateElement{ID: "node"}}, "template"},
-		{flow.PipelineNode{Kind: flow.NodeHtmlTemplate, HtmlTemplate: &flow.HtmlTemplateElement{ID: "node"}}, "template_html"},
-		{flow.PipelineNode{Kind: flow.NodeFileSave, FileSave: &flow.FileSaveElement{ID: "node"}}, "file_save"},
-		{flow.PipelineNode{Kind: flow.NodeFileRead, FileRead: &flow.FileReadElement{ID: "node"}}, "file_read"},
-		{flow.PipelineNode{Kind: flow.NodeExcelRead, ExcelRead: &flow.ExcelReadElement{ID: "node"}}, "excel_read"},
-		{flow.PipelineNode{Kind: flow.NodeExcelWrite, ExcelWrite: &flow.ExcelWriteElement{ID: "node"}}, "excel_write"},
-		{flow.PipelineNode{Kind: flow.NodeXMLXPath, XmlXPath: &flow.XmlXPathElement{ID: "node"}}, "xml_xpath"},
-		{flow.PipelineNode{Kind: flow.NodeJSONPath, JsonPath: &flow.JsonPathElement{ID: "node"}}, "json_path"},
-		{flow.PipelineNode{Kind: flow.NodeYAMLPath, YamlPath: &flow.YamlPathElement{ID: "node"}}, "yaml_path"},
-		{flow.PipelineNode{Kind: flow.NodeKafka, Kafka: &flow.KafkaElement{ID: "node"}}, "kafka"},
+		{flowcore.PipelineNode{Kind: flowcore.NodeKV, KV: &flowcore.KVElement{ID: "node"}}, "kv"},
+		{flowcore.PipelineNode{Kind: flowcore.NodeKVBulk, KVBulk: &flowcore.KVBulkElement{ID: "node"}}, "kv_bulk"},
+		{flowcore.PipelineNode{Kind: flowcore.NodeAssert, Assert: &flowcore.AssertElement{ID: "node"}}, "assert"},
+		{flowcore.PipelineNode{Kind: flowcore.NodeSQL, SQL: &flowcore.SQLElement{ID: "node"}}, "sql"},
+		{flowcore.PipelineNode{Kind: flowcore.NodeSQLBulk, SQLBulk: &flowcore.SQLBulkElement{ID: "node"}}, "sql_bulk"},
+		{flowcore.PipelineNode{Kind: flowcore.NodeScript, Script: &flowcore.ScriptItem{ID: "node"}}, "script"},
+		{flowcore.PipelineNode{Kind: flowcore.NodeHTTPClient, HTTPClient: &flowcore.HTTPClientElement{ID: "node"}}, "http_client"},
+		{flowcore.PipelineNode{Kind: flowcore.NodeTemplate, Template: &flowcore.TemplateElement{ID: "node"}}, "template"},
+		{flowcore.PipelineNode{Kind: flowcore.NodeHtmlTemplate, HtmlTemplate: &flowcore.HtmlTemplateElement{ID: "node"}}, "template_html"},
+		{flowcore.PipelineNode{Kind: flowcore.NodeFileSave, FileSave: &flowcore.FileSaveElement{ID: "node"}}, "file_save"},
+		{flowcore.PipelineNode{Kind: flowcore.NodeFileRead, FileRead: &flowcore.FileReadElement{ID: "node"}}, "file_read"},
+		{flowcore.PipelineNode{Kind: flowcore.NodeExcelRead, ExcelRead: &flowcore.ExcelReadElement{ID: "node"}}, "excel_read"},
+		{flowcore.PipelineNode{Kind: flowcore.NodeExcelWrite, ExcelWrite: &flowcore.ExcelWriteElement{ID: "node"}}, "excel_write"},
+		{flowcore.PipelineNode{Kind: flowcore.NodeXMLXPath, XmlXPath: &flowcore.XmlXPathElement{ID: "node"}}, "xml_xpath"},
+		{flowcore.PipelineNode{Kind: flowcore.NodeJSONPath, JsonPath: &flowcore.JsonPathElement{ID: "node"}}, "json_path"},
+		{flowcore.PipelineNode{Kind: flowcore.NodeYAMLPath, YamlPath: &flowcore.YamlPathElement{ID: "node"}}, "yaml_path"},
+		{flowcore.PipelineNode{Kind: flowcore.NodeKafka, Kafka: &flowcore.KafkaElement{ID: "node"}}, "kafka"},
 	}
 	for _, tc := range tests {
 		t.Run(tc.kind, func(t *testing.T) {
@@ -49,8 +49,8 @@ func TestDatabaseSinkResolvesRegisteredDatabase(t *testing.T) {
 	}
 	defer db.Close()
 	sink := NewDatabaseSink(db, "sqlite")
-	registry := flow.NewRegistry()
-	if err := registry.InitDatabases([]flow.DatabaseConfig{{Name: "source", Driver: "sqlite", ConnectionString: ":memory:"}}); err != nil {
+	registry := flowcore.NewRegistry()
+	if err := registry.InitDatabases([]flowcore.DatabaseConfig{{Name: "source", Driver: "sqlite", ConnectionString: ":memory:"}}); err != nil {
 		t.Fatal(err)
 	}
 	defer registry.CloseDatabases()
@@ -68,7 +68,7 @@ func TestDatabaseSinkResolvesRegisteredDatabase(t *testing.T) {
 	if err != nil || cached != identity {
 		t.Fatalf("cached identity = %+v, %v", cached, err)
 	}
-	spid, _, app, _, _ := sink.resolveEventIdentity(context.Background(), flow.ExecutionEvent{NodeID: "step"})
+	spid, _, app, _, _ := sink.resolveEventIdentity(context.Background(), flowcore.ExecutionEvent{NodeID: "step"})
 	if spid != identity.SPID || app != identity.ApplicationName {
 		t.Fatalf("event identity = %v, %q; want %+v", spid, app, identity)
 	}

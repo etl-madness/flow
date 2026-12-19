@@ -15,7 +15,7 @@ import (
 	"time"
 	"unicode/utf16"
 
-	"github.com/etl-madness/flow"
+	"github.com/etl-madness/flowcore"
 	"github.com/lestrrat-go/helium"
 	"github.com/lestrrat-go/helium/xslt3"
 )
@@ -95,7 +95,7 @@ func normalizeSchemaLocation(xmlInput []byte) []byte {
 func (r *defaultURIResolver) resolve(rawURI string) (io.ReadCloser, error) {
 	trimmedURI := strings.TrimSpace(rawURI)
 	if strings.HasSuffix(trimmedURI, "pipeline.xsd") || strings.Contains(trimmedURI, "/pipeline.xsd") {
-		return io.NopCloser(bytes.NewReader(normalizeXMLBytes(flow.GetSchemaXSD()))), nil
+		return io.NopCloser(bytes.NewReader(normalizeXMLBytes(flowcore.GetSchemaXSD()))), nil
 	}
 
 	if strings.HasPrefix(rawURI, "http://") || strings.HasPrefix(rawURI, "https://") {

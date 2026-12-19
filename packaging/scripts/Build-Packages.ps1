@@ -39,10 +39,12 @@ if ([string]::IsNullOrWhiteSpace($Version) -and $Target -notin @("windows", "win
         $rawTag = git -C $RepoRoot describe --tags --abbrev=0 2>$null
         if ($LASTEXITCODE -eq 0 -and -not [string]::IsNullOrWhiteSpace($rawTag)) {
             $Version = $rawTag -replace '^[vV]', ''
-        } else {
+        }
+        else {
             $Version = "1.2.2"
         }
-    } catch {
+    }
+    catch {
         $Version = "1.2.2"
     }
 }
@@ -59,10 +61,12 @@ function Compress-GzipFile {
         $gzipStream = New-Object System.IO.Compression.GZipStream($outStream, [System.IO.Compression.CompressionLevel]::Optimal)
         try {
             $gzipStream.Write($inBytes, 0, $inBytes.Length)
-        } finally {
+        }
+        finally {
             $gzipStream.Dispose()
         }
-    } finally {
+    }
+    finally {
         $outStream.Dispose()
     }
 }
@@ -100,7 +104,8 @@ function Build-GoBinaries {
 
         go build -trimpath -ldflags="$ldflags" -o (Join-Path $OutDir "db_importer") ./db_importer
         if ($LASTEXITCODE -ne 0) { throw "go build failed for db_importer ($GoOS/$GoArch)" }
-    } finally {
+    }
+    finally {
         Remove-Item Env:\CGO_ENABLED -ErrorAction SilentlyContinue
         Remove-Item Env:\GOOS -ErrorAction SilentlyContinue
         Remove-Item Env:\GOARCH -ErrorAction SilentlyContinue
@@ -146,7 +151,7 @@ switch ($Target) {
         Build-GoBinaries -GoOS "linux" -GoArch $Arch -OutDir $binDir
 
         $env:REPO_ROOT = $RepoRoot
-        $env:PKG_NAME = "go-flow"
+        $env:PKG_NAME = "flow"
         $env:STAGE_BIN_DIR = $binDir
         $env:STAGE_DOC_DIR = $DocStage
         $env:NFPM_ARCH = $Arch
@@ -154,15 +159,17 @@ switch ($Target) {
 
         if ($packager -eq "deb") {
             $env:FLOW_VERSION = $Version
-            $outFile = Join-Path $DistDir "go-flow_${Version}-${Release}_${Arch}.deb"
-        } elseif ($packager -eq "rpm") {
+            $outFile = Join-Path $DistDir "flow_${Version}-${Release}_${Arch}.deb"
+        }
+        elseif ($packager -eq "rpm") {
             $env:FLOW_VERSION = ($Version -replace '-', '~')
             $rpmArch = if ($Arch -eq "amd64") { "x86_64" } else { "aarch64" }
-            $outFile = Join-Path $DistDir "go-flow-$($env:FLOW_VERSION)-${Release}.${rpmArch}.rpm"
-        } else {
+            $outFile = Join-Path $DistDir "flow-$($env:FLOW_VERSION)-${Release}.${rpmArch}.rpm"
+        }
+        else {
             $env:FLOW_VERSION = ($Version -replace '-', '_')
             $archCpu = if ($Arch -eq "amd64") { "x86_64" } else { "aarch64" }
-            $outFile = Join-Path $DistDir "go-flow-$($env:FLOW_VERSION)-${Release}-${archCpu}.pkg.tar.zst"
+            $outFile = Join-Path $DistDir "flow-$($env:FLOW_VERSION)-${Release}-${archCpu}.pkg.tar.zst"
         }
 
         nfpm package --config (Join-Path $PackagingDir "nfpm.yaml") --packager $packager --target $outFile

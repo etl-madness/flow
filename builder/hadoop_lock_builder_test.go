@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/etl-madness/flow"
+	"github.com/etl-madness/flowcore"
 )
 
 func TestCatalogContainsV148NodesAndDrivers(t *testing.T) {
@@ -125,12 +125,12 @@ func TestBuilderRoundTripV148HadoopAndLockPipeline(t *testing.T) {
 	}
 
 	// Verify exported XML parses and validates cleanly with flow v1.4.8
-	cfg, err := flow.ParseXMLConfig([]byte(exported))
+	cfg, err := flowcore.ParseXMLConfig([]byte(exported))
 	if err != nil {
-		t.Fatalf("flow.ParseXMLConfig failed on exported XML: %v\n%s", err, exported)
+		t.Fatalf("flowcore.ParseXMLConfig failed on exported XML: %v\n%s", err, exported)
 	}
-	if err := flow.ValidateAST(cfg.PreflightNodes, cfg.FlowNodes, cfg.Databases); err != nil {
-		t.Fatalf("flow.ValidateAST failed on exported XML: %v", err)
+	if err := flowcore.ValidateAST(cfg.PreflightNodes, cfg.FlowNodes, cfg.Databases); err != nil {
+		t.Fatalf("flowcore.ValidateAST failed on exported XML: %v", err)
 	}
 }
 
@@ -219,12 +219,12 @@ func TestBuilderKafkaV153OptionsAndRoundTrip(t *testing.T) {
 		}
 	}
 
-	cfg, err := flow.ParseXMLConfig([]byte(exported))
+	cfg, err := flowcore.ParseXMLConfig([]byte(exported))
 	if err != nil {
-		t.Fatalf("flow.ParseXMLConfig failed: %v\n%s", err, exported)
+		t.Fatalf("flowcore.ParseXMLConfig failed: %v\n%s", err, exported)
 	}
-	if err := flow.ValidateAST(cfg.PreflightNodes, cfg.FlowNodes, cfg.Databases); err != nil {
-		t.Fatalf("flow.ValidateAST failed: %v", err)
+	if err := flowcore.ValidateAST(cfg.PreflightNodes, cfg.FlowNodes, cfg.Databases); err != nil {
+		t.Fatalf("flowcore.ValidateAST failed: %v", err)
 	}
 
 	srv, err := NewServer(storage, 0)

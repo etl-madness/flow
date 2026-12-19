@@ -13,7 +13,7 @@ Transactions are declared at the `<group>` node level using two attributes:
 ### Basic Example
 ```xml
 <pipeline xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
+          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flowcore/main/xsd/pipeline.xsd">
     <databases>
         <database name="sales_db" driver="postgres" connection_string="postgresql://..." />
     </databases>
@@ -38,7 +38,7 @@ If a group with `transaction="true"` is placed inside a `<foreach>` loop, Flow b
 
 ```xml
 <pipeline xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
+          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flowcore/main/xsd/pipeline.xsd">
     <flow>
         <!-- Loop driver gets item IDs -->
         <foreach id="process_items" db="sales_db">
@@ -69,7 +69,7 @@ When running concurrent tasks in a `<parallel>` block:
 
 ```xml
 <pipeline xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
+          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flowcore/main/xsd/pipeline.xsd">
     <flow>
         <parallel max_threads="2">
             <!-- Branch 1: isolated txn on sales_db -->

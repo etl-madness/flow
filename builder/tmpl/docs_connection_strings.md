@@ -1,12 +1,12 @@
 # Database Connection Strings & Driver Reference Guide 🔌
 
-This guide provides a comprehensive reference of all supported database drivers in `go-flow`, detailing every available connection string format, query parameter, security setting, and performance tuning option. It includes practical examples for local development, enterprise production, cloud-managed instances, mutual TLS, and high-throughput ETL pipelines.
+This guide provides a comprehensive reference of all supported database drivers in `flow`, detailing every available connection string format, query parameter, security setting, and performance tuning option. It includes practical examples for local development, enterprise production, cloud-managed instances, mutual TLS, and high-throughput ETL pipelines.
 
 ---
 
 ## 1. Driver Overview & Comparison Matrix
 
-The table below outlines each database and storage engine supported by `go-flow`, the registered driver aliases, default network ports, URI schemes, and supported operational capabilities.
+The table below outlines each database and storage engine supported by `flow`, the registered driver aliases, default network ports, URI schemes, and supported operational capabilities.
 
 | Database / Engine | Driver Aliases | Underlying Go Library | Default Port | Primary DSN Schemes | Key Capabilities | Safe Default Example |
 | :--- | :--- | :--- | :---: | :--- | :--- | :--- |
@@ -225,7 +225,7 @@ The Microsoft SQL Server driver (`github.com/microsoft/go-mssqldb`) supports bot
 | `failoverpartner` | string | Hostname or IP of mirror server | Specifies the database mirroring or Always On Availability Group failover partner. |
 | `keepAlive` | integer | Seconds (default `30`) | Frequency of TCP keep-alive packets sent to detect dead connections. |
 | `log` | integer | Integer bitmask (e.g. `63`) | Enables internal driver logging to standard error for troubleshooting connection negotiation. |
-| `fedauth` | string | `ActiveDirectoryIntegrated`<br>`ActiveDirectoryDefault`<br>`ActiveDirectoryMSI`<br>`ActiveDirectoryServicePrincipal`<br>`ActiveDirectoryInteractive`<br>`ActiveDirectoryPassword` | Microsoft Entra ID (formerly Azure Active Directory) authentication workflow. |
+| `fedauth` | string | `ActiveDirectoryIntegrated`<br>`ActiveDirectoryDefault`<br>`ActiveDirectoryMSI`<br>`ActiveDirectoryServicePrincipal`<br>`ActiveDirectoryInteractive`<br>`ActiveDirectoryPassword` | Microsoft Entra ID (formerly Azure Active Directory) authentication workflowcore. |
 | `applicationclientid` | string | UUID (Client / Application ID) | Azure Client ID required for `ActiveDirectoryPassword` and `ActiveDirectoryInteractive`. |
 | `clientcertpath` | path | File path to `.pem` certificate | Certificate path for certificate-based Service Principal authentication. |
 | `resource id` | string | Azure Resource ID | Azure resource ID when using User-Assigned Managed Identity (`ActiveDirectoryMSI`). |
@@ -306,7 +306,7 @@ server=localhost;database=finance;integrated security=true;
 ```
 
 #### Example 6b: Linux, FreeBSD, OpenBSD & macOS Active Directory Kerberos (`authenticator=krb5`)
-On Unix hosts (`linux`, `freebsd`, `openbsd`, `darwin`), `go-flow` (CLI, `builder`, and `db_importer`) automatically registers the pure-Go Kerberos (`krb5`) authenticator via `github.com/etl-madness/flow` (`v1.4.5+`), strips any `FILE:` prefix from `KRB5CCNAME`/`KRB5_KTNAME`, and qualifies short `MSSQLSvc` SPNs using `AD_REALM` or `/etc/krb5.conf`.
+On Unix hosts (`linux`, `freebsd`, `openbsd`, `darwin`), `flow` (CLI, `builder`, and `db_importer`) automatically registers the pure-Go Kerberos (`krb5`) authenticator via `github.com/etl-madness/flow` (`v1.4.5+`), strips any `FILE:` prefix from `KRB5CCNAME`/`KRB5_KTNAME`, and qualifies short `MSSQLSvc` SPNs using `AD_REALM` or `/etc/krb5.conf`.
 
 1. **Acquire a MIT `FILE:` Kerberos ticket cache and export `KRB5CCNAME`:**
 ```sh
@@ -331,7 +331,7 @@ sqlserver://db.example.com:1433?database=EXAMPLE_DB&integrated+security=true&aut
           connection_string="sqlserver://db.example.com:1433?database=EXAMPLE_DB&amp;integrated+security=true&amp;authenticator=krb5&amp;trustServerCertificate=true&amp;app+name=goflow-connector" />
 ```
 
-4. **Using `authenticator=krb5` with `go-flow` CLI & `db_importer`:**
+4. **Using `authenticator=krb5` with `flow` CLI & `db_importer`:**
 ```sh
 # Execute a pipeline using Kerberos for both pipeline <database> nodes and log_db:
 ./flow -file my_pipeline.xml
@@ -342,7 +342,7 @@ sqlserver://db.example.com:1433?database=EXAMPLE_DB&integrated+security=true&aut
   -table pipeline -name my_pipeline -file my_pipeline.xml
 ```
 
-*(For unattended jobs without `kinit`, set `KRB5_KTNAME="/etc/go-flow/flow.keytab"` and `AD_USER="SVC_FLOW"` instead of `KRB5CCNAME`.)*
+*(For unattended jobs without `kinit`, set `KRB5_KTNAME="/etc/flow/flowcore.keytab"` and `AD_USER="SVC_FLOW"` instead of `KRB5CCNAME`.)*
 
 > **How SQL Server authentication mode is selected on Unix:**
 > - **SQL Server Authentication (`sqlserver://user:password@host:1433?...`)**: Bare `user:password` credentials without `authenticator=krb5` automatically use standard SQL Server Authentication—even when `/etc/krb5.conf` or `KRB5CCNAME` is present on the host.
@@ -401,7 +401,7 @@ server=sql-srv.internal;database=order_processing;user id=flow_app;password=Orde
 
 ### Microsoft Entra ID (Azure AD) Connection Examples
 
-`go-flow` provides native support for **Microsoft Entra ID** authentication (via `github.com/microsoft/go-mssqldb/azuread`). You can specify the driver as either `azuresql` or `sqlserver` (Flow automatically routes connection strings containing `fedauth=` to the Entra ID token provider).
+`flow` provides native support for **Microsoft Entra ID** authentication (via `github.com/microsoft/go-mssqldb/azuread`). You can specify the driver as either `azuresql` or `sqlserver` (Flow automatically routes connection strings containing `fedauth=` to the Entra ID token provider).
 
 #### Example 9: Microsoft Entra Integrated Authentication (Single Sign-On / SSO)
 **Microsoft Entra Integrated** (`fedauth=ActiveDirectoryIntegrated`) is designed for machines that are domain-joined to on-premises Active Directory federated with Microsoft Entra ID, or joined directly via Microsoft Entra Hybrid Join. It uses the active Windows session ticket via Kerberos/WS-Trust to seamlessly negotiate an Entra access token **without requiring passwords or secrets in configuration files**.
@@ -433,7 +433,7 @@ server=my-sql-srv.database.windows.net;database=sales_analytics;Authentication=A
 
 *CLI execution:*
 ```powershell
-.\flow.exe -dsn "sqlserver://my-sql-srv.database.windows.net?database=sales_analytics&fedauth=ActiveDirectoryIntegrated&encrypt=true"
+.\flowcore.exe -dsn "sqlserver://my-sql-srv.database.windows.net?database=sales_analytics&fedauth=ActiveDirectoryIntegrated&encrypt=true"
 ```
 
 #### Example 10: Microsoft Entra Default (`DefaultAzureCredential`)
@@ -507,7 +507,7 @@ sqlserver://user@company.com:MyEntraPass2026!@my-sql-srv.database.windows.net?da
 
 ## 6. SQLite
 
-`go-flow` utilizes `modernc.org/sqlite`, a 100% pure Go SQLite engine that requires **no CGO and no external C compiler**. Connections are specified using standard filesystem paths or URI syntax.
+`flow` utilizes `modernc.org/sqlite`, a 100% pure Go SQLite engine that requires **no CGO and no external C compiler**. Connections are specified using standard filesystem paths or URI syntax.
 
 ### Available Options & Pragmas Reference
 
@@ -627,7 +627,7 @@ scott/tiger@localhost:1521/XEPDB1
 
 ## 8. Key-Value Storage Engines
 
-In addition to relational SQL databases, `go-flow` includes first-class support for embedded and distributed Key-Value (KV) storage engines.
+In addition to relational SQL databases, `flow` includes first-class support for embedded and distributed Key-Value (KV) storage engines.
 
 ### Redis & Valkey
 
@@ -717,7 +717,7 @@ https://etcd1.internal:2379,https://etcd2.internal:2379?ca_cert=/path/to/ca.pem&
 
 ## 9. Hadoop & Big Data Storage / SQL Engines (`flow` v1.4.8+)
 
-`go-flow` supports pure-Go (`CGO_ENABLED=0`) connectivity to HDFS, WebHDFS/Knox, Hive/Impala/SparkSQL, and Trino with shared Kerberos/SPNEGO authentication (`keytab`, `ccache` / `KRB5CCNAME`, or password). Use `workload="hadoop"` (or `workload="warehouse"`) on `<database>` to apply warehouse-tuned connection pool defaults.
+`flow` supports pure-Go (`CGO_ENABLED=0`) connectivity to HDFS, WebHDFS/Knox, Hive/Impala/SparkSQL, and Trino with shared Kerberos/SPNEGO authentication (`keytab`, `ccache` / `KRB5CCNAME`, or password). Use `workload="hadoop"` (or `workload="warehouse"`) on `<database>` to apply warehouse-tuned connection pool defaults.
 
 ### 9.1 Native HDFS RPC (`driver="hdfs"`)
 
@@ -775,7 +775,7 @@ Databases are registered in the `<databases>` block of a pipeline definition. Co
 
 ```xml
 <pipeline xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
+          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flowcore/main/xsd/pipeline.xsd">
 
     <databases>
         <!-- 1. PostgreSQL Data Warehouse -->
@@ -816,7 +816,7 @@ Databases are registered in the `<databases>` block of a pipeline definition. Co
 
 ### Telemetry & Execution Logging Database (`log_db`)
 
-When a database element is named `log_db`, `go-flow` automatically directs all pipeline execution telemetry, step events, row counts, and database SPID tracking to that database:
+When a database element is named `log_db`, `flow` automatically directs all pipeline execution telemetry, step events, row counts, and database SPID tracking to that database:
 
 ```xml
 <database name="log_db"
@@ -828,7 +828,7 @@ When a database element is named `log_db`, `go-flow` automatically directs all p
 
 ### Loading Pipelines Directly from Databases (`sql://` / `db://`)
 
-`go-flow` can fetch pipeline XML definitions dynamically from a database repository using the `sql://` source prefix:
+`flow` can fetch pipeline XML definitions dynamically from a database repository using the `sql://` source prefix:
 
 ```text
 sql://<driver>@<connection_string>#table=<schema.table>&column=<xml_col>[&key_col=<col>&key=<val>]
@@ -837,7 +837,7 @@ sql://<driver>@<connection_string>#table=<schema.table>&column=<xml_col>[&key_co
 #### Examples:
 ```powershell
 # From PostgreSQL
-.\flow.exe -source "sql://postgres@postgresql://$([uri]::EscapeDataString($env:PG_USER)):$([uri]::EscapeDataString($env:PG_PASSWORD))@localhost:5432/pipelines?sslmode=disable#table=pipeline_catalog&column=xml_content&key_col=pipeline_name&key=daily_sales"
+.\flowcore.exe -source "sql://postgres@postgresql://$([uri]::EscapeDataString($env:PG_USER)):$([uri]::EscapeDataString($env:PG_PASSWORD))@localhost:5432/pipelines?sslmode=disable#table=pipeline_catalog&column=xml_content&key_col=pipeline_name&key=daily_sales"
 
 # From SQL Server
 .\flow.exe -source "sql://sqlserver@sqlserver://sa:SecretPass!@localhost:1433?database=master&encrypt=disable#table=dbo.etl_scripts&column=definition_xml&id=42"

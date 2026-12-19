@@ -20,11 +20,11 @@ packaging/dist/winget/e/ETLMadness/GoFlow/<version>/
    - Extracts into `%LOCALAPPDATA%\Microsoft\WinGet\Packages\ETLMadness.GoFlow_...` (or `%ProgramFiles%\WinGet\Packages\...` with `--scope machine`) and exposes `flow`, `crypto_tool`, and `db_importer` via WinGet `Links` (at the end of `PATH`).
 
 2. **Machine-scope Windows Installer `.msi` (`Scope: machine`, `InstallerType: wix`)**
-   - Built as `go-flow-<version>-windows-<arch>.msi` with WiX Toolset.
+   - Built as `flow-<version>-windows-<arch>.msi` with WiX Toolset.
    - Installs under `C:\Program Files\ETL Madness\Flow\` and appends its `bin\` directory to the end of the machine `PATH`. Installation requires Administrator privileges.
 
 3. **Current-user Windows Installer `.msi` (`Scope: user`, `InstallerType: wix`)**
-   - Built as `go-flow-<version>-windows-<arch>-user.msi` with a separate product and upgrade identity.
+   - Built as `flow-<version>-windows-<arch>-user.msi` with a separate product and upgrade identity.
    - Installs under `%LOCALAPPDATA%\Programs\ETL Madness\Flow\` and appends its `bin\` directory to the end of the current user's `PATH`. It does not require Administrator privileges.
 
 ---
@@ -44,8 +44,8 @@ winget install --manifest .\packaging\dist\winget\e\ETLMadness\GoFlow\1.2.2\
 
 # Inspect machine/user MSI metadata and scope-specific PATH behavior
 .\packaging\scripts\WindowsMsi.Tests.ps1 `
-  -MachineMsi .\packaging\dist\go-flow-1.2.2-windows-amd64.msi `
-  -UserMsi .\packaging\dist\go-flow-1.2.2-windows-amd64-user.msi
+  -MachineMsi .\packaging\dist\flow-1.2.2-windows-amd64.msi `
+  -UserMsi .\packaging\dist\flow-1.2.2-windows-amd64-user.msi
 ```
 
 ---

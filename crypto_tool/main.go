@@ -10,7 +10,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/etl-madness/flow/flowcrypto"
+	"github.com/etl-madness/flowcore/flowcrypto"
 )
 
 //go:embed product_version.json
@@ -299,7 +299,7 @@ func main() {
 		case "ed25519":
 			privBytes, pubBytes, err = flowcrypto.GenerateEd25519KeyPair()
 		case "pgp", "gpg", "openpgp":
-			privBytes, pubBytes, err = flowcrypto.GenerateOpenPGPKeyPair(*cnFlag, "Flow Operator", "signer@flow.local")
+			privBytes, pubBytes, err = flowcrypto.GenerateOpenPGPKeyPair(*cnFlag, "Flow Operator", "signer@flowcore.local")
 		case "rsa", "":
 			privBytes, pubBytes, err = flowcrypto.GenerateRSAKeyPair(*keyBits)
 		default:

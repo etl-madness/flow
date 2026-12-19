@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/etl-madness/flow"
+	"github.com/etl-madness/flowcore"
 )
 
 func TestV150CatalogUsesCanonicalVariableFieldsAndValidDefaultXML(t *testing.T) {
@@ -37,7 +37,7 @@ func TestV150CatalogUsesCanonicalVariableFieldsAndValidDefaultXML(t *testing.T) 
 			}
 		}
 
-		// Validate DefaultXML wrapped in a minimal pipeline against flow.ParseXMLConfig and xsd/pipeline.xsd
+		// Validate DefaultXML wrapped in a minimal pipeline against flowcore.ParseXMLConfig and xsd/pipeline.xsd
 		var wrapped string
 		switch comp.Section {
 		case "variables":
@@ -54,7 +54,7 @@ func TestV150CatalogUsesCanonicalVariableFieldsAndValidDefaultXML(t *testing.T) 
 			wrapped = fmt.Sprintf("<pipeline><flow>%s</flow></pipeline>", comp.DefaultXML)
 		}
 
-		if _, err := flow.ParseXMLConfig([]byte(wrapped)); err != nil {
+		if _, err := flowcore.ParseXMLConfig([]byte(wrapped)); err != nil {
 			t.Errorf("component %q DefaultXML failed ParseXMLConfig: %v\nXML:\n%s", comp.Type, err, wrapped)
 		}
 
@@ -62,7 +62,7 @@ func TestV150CatalogUsesCanonicalVariableFieldsAndValidDefaultXML(t *testing.T) 
 		if err := os.WriteFile(xmlPath, []byte(wrapped), 0600); err != nil {
 			t.Fatal(err)
 		}
-		if err := flow.ValidateXSD(xmlPath, absXSD); err != nil {
+		if err := flowcore.ValidateXSD(xmlPath, absXSD); err != nil {
 			t.Errorf("component %q DefaultXML failed XSD validation: %v\nXML:\n%s", comp.Type, err, wrapped)
 		}
 	}
@@ -135,7 +135,7 @@ func TestV150ImporterMigratesLegacyVariableAttributes(t *testing.T) {
 	if err := os.WriteFile(outPath, []byte(exported), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if err := flow.ValidateXSD(outPath, absXSD); err != nil {
+	if err := flowcore.ValidateXSD(outPath, absXSD); err != nil {
 		t.Fatalf("migrated exported XML failed XSD validation: %v\n%s", err, exported)
 	}
 }

@@ -4,7 +4,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/etl-madness/go-flow/builder"
+	"github.com/etl-madness/flow/builder"
 )
 
 func TestCLIPurgesBuilderDatabase(t *testing.T) {
@@ -27,7 +27,7 @@ func TestCLIPurgesBuilderDatabase(t *testing.T) {
 	}
 	defer storage.Close()
 	scripts, err := storage.ListScripts()
-	if err != nil || len(scripts) != 1 || scripts[0].Name == "to-purge" {
+	if err != nil || len(scripts) != 1 || scripts[0].Name != "default_pipeline" {
 		t.Fatalf("scripts after purge = %+v, %v", scripts, err)
 	}
 }
